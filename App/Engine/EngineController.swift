@@ -23,7 +23,14 @@ final class EngineController: ObservableObject {
         }
 
         var nsError: NSError?
-        let bridge = PikafishBridge(nnuePath: nnueURL.path, threads: threads, hashMB: hashMB, error: &nsError)
+        let bridge: PikafishBridge?
+        do {
+            // ObjC `error:` tail parameter imports into Swift as a throwing initializer.
+            bridge = try PikafishBridge(nnuePath: nnueURL.path, threads: threads, hashMB: hashMB)
+        } catch {
+            bridge = nil
+            nsError = error as NSError
+        }
         if let bridge {
             self.bridge = bridge
             engineReady = true
