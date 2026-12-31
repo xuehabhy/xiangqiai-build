@@ -26,7 +26,7 @@ final class PictureInPicturePresenter: NSObject, ObservableObject {
         }
     }
 
-    private func prepareLayer(size: CGSize = CGSize(width: 720, height: 440)) {
+    private func prepareLayer(size: CGSize = CGSize(width: 480, height: 300)) {
         displayLayer.videoGravity = .resizeAspect
         displayLayer.frame = CGRect(origin: .zero, size: size)
 
@@ -91,7 +91,7 @@ final class PictureInPicturePresenter: NSObject, ObservableObject {
 
     private func enqueueCurrentFrame() {
         guard let image = currentImage else { return }
-        let width = 720, height = 440
+        let width = 480, height = 300
         var pixelBuffer: CVPixelBuffer?
         let attrs: [CFString: Any] = [
             kCVPixelBufferCGImageCompatibilityKey: true,
@@ -144,7 +144,7 @@ extension PictureInPicturePresenter: AVPictureInPictureControllerDelegate {
     nonisolated func pictureInPictureControllerDidStartPictureInPicture(_ controller: AVPictureInPictureController) {
         Task { @MainActor in
             self.isActive = true
-            self.statusMessage = "悬浮战术卡已开启（拖到棋盘外不遮挡的位置）"
+            self.statusMessage = "悬浮战术卡已开启（双指捏合可缩放大小，拖到棋盘外不遮挡的位置）"
         }
     }
 
