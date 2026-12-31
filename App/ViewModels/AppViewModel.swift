@@ -1,6 +1,7 @@
 import Combine
 import CoreGraphics
 import Foundation
+import ReplayKit
 import SwiftUI
 import UIKit
 
@@ -32,7 +33,7 @@ final class AppViewModel: ObservableObject {
 
     // Settings
     @Published var autoAnalyze: Bool = true
-    @Published var voiceEnabled: Bool = true
+    @Published var voiceEnabled: Bool = false
     @Published var notificationEnabled: Bool = true
     @Published var movetimeMs: Double = 800
 
@@ -57,6 +58,7 @@ final class AppViewModel: ObservableObject {
     private let replayReceiver = ReplayKitReceiver()
     private let audioKeeper = BackgroundAudioKeeper()
     private var hasReceivedReplayFrame = false
+    private var broadcastPicker: RPSystemBroadcastPickerView?
 
     init() {
         if let data = UserDefaults.standard.data(forKey: Self.calibrationDefaultsKey),
@@ -82,7 +84,7 @@ final class AppViewModel: ObservableObject {
                 guard let self, self.isReplayKitActive else { return }
                 if !self.hasReceivedReplayFrame {
                     self.hasReceivedReplayFrame = true
-                    self.replayKitStatus = "屏幕画面接入正常！切到象棋 App 后会自动识别并语音报正招（先做好棋盘校准）。"
+                    self.replayKitStatus = "屏幕画面接入正常！切到象棋 App 后自动识别，悬浮窗实时显示正招（首次使用请先在「棋盘校准」对齐棋盘框）。"
                 }
                 self.handleFrame(image, force: false)
             }
@@ -133,8 +135,33 @@ final class AppViewModel: ObservableObject {
         }
         audioKeeper.start()
         isReplayKitActive = true
-        replayKitStatus = "后台接收已开启！请点下方系统广播按钮，选择「象棋AI助手 / 象棋AI读屏」开始直播，然后切到象棋 App。"
-        statusMessage = "ReplayKit 后台读屏待命（会自动语音报招，建议先校准棋盘框）。"
+        // 悬浮窗立刻出现（无需等待分析结果），开播即见
+        pip.start(with: renderPiPImage())
+        replayKitStatus = "悬浮窗已开启！系统直播面板已自动弹出 → 选「象棋AI读屏」→「开始直播」，然后直接切到象棋 App。"
+        statusMessage = "实时读屏待命：悬浮窗将实时显示正招（语音默认关闭，可在下方开关打开）。"
+        presentBroadcastPicker()
+    }
+
+    /// Programmatically opens the system broadcast picker so the user only taps「开始直播」.
+    private func presentBroadcastPicker() {
+        guard let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
+              let window = scene.windows.first else { return }
+        let picker: RPSystemBroadcastPickerView
+        if let existing = broadcastPicker {
+            picker = existing
+        } else {
+            picker = RPSystemBroadcastPickerView(frame: CGRect(x: 0, y: 0, width: 1, height: 1))
+            picker.preferredExtension = Bundle.main.bundleIdentifier.map { $0 + ".broadcast" }
+            picker.showsMicrophoneButton = false
+            picker.alpha = 0.01
+            window.addSubview(picker)
+            broadcastPicker = picker
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak picker] in
+            for case let button as UIButton in picker?.subviews ?? [] {
+                button.sendActions(for: .touchUpInside)
+            }
+        }
     }
 
     func stopReplayKitMode() {
@@ -143,8 +170,9 @@ final class AppViewModel: ObservableObject {
         isReplayKitActive = false
         engine.cancel()
         speaker.resetLastSpoken()
-        replayKitStatus = "已停止后台读屏。若屏幕顶部直播胶囊仍在，请长按胶囊或在控制中心手动停止直播。"
-        statusMessage = "ReplayKit 后台读屏已停止。"
+        pip.stop()
+        replayKitStatus = "已停止实时读屏与悬浮窗。若屏幕顶部直播胶囊仍在，请长按胶囊或在控制中心手动停止直播。"
+        statusMessage = "实时读屏已停止。"
     }
 
     func stopLiveCapture() {
@@ -403,8 +431,8 @@ final class AppViewModel: ObservableObject {
             segment: bestSegment,
             blackAtBottom: calibration.blackAtBottom
         )
-        let renderer = ImageRenderer(content: card.frame(width: 720, height: 440))
-        renderer.scale = 1
+        let renderer = ImageRenderer(content: card.frame(width: 480, height: 300))
+        renderer.scale = 2
         return renderer.uiImage ?? UIImage()
     }
 
