@@ -219,9 +219,17 @@ final class BoardRecognizer {
         let quadrantsHit = quadrantInk.filter { $0 >= 12 }.count
         let inkOccupied = quadrantsHit >= 3 && (redTotal + darkTotal) >= 120
         let occupied = inkOccupied || discOccupied
-        let isRed = (redTotal + darkTotal) >= 60
-            ? redTotal > Int(Double(darkTotal) * 0.65)
-            : discRedness > 45
+        // On JJ象棋 wooden discs, red ink contributes warm pixels on black pieces too,
+        // so the ink ratio can flip black pawns/cannons to red. The disc's average R-G
+        // tint separates the two sides cleanly (~70 for red, ~34 for black, ~0 for board).
+        let isRed: Bool
+        if discRedness > 18 {
+            isRed = discRedness > 50
+        } else {
+            isRed = (redTotal + darkTotal) >= 60
+                ? redTotal > Int(Double(darkTotal) * 0.65)
+                : false
+        }
 
         var feature = [Float](repeating: 0, count: n * n * 2)
         for i in 0..<(n * n) {
