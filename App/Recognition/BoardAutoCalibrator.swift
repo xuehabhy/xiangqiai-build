@@ -52,12 +52,12 @@ enum BoardAutoCalibrator {
         }
 
         // Integral image for fast box sums.
-        let stride = w + 1
-        var integral = [Float](repeating: 0, count: stride * (h + 1))
+        let rowStride = w + 1
+        var integral = [Float](repeating: 0, count: rowStride * (h + 1))
         for y in 0..<h {
             var acc: Float = 0
-            let base = y * stride
-            let next = (y + 1) * stride
+            let base = y * rowStride
+            let next = (y + 1) * rowStride
             let rowBase = y * w
             for x in 0..<w {
                 acc += warm[rowBase + x]
@@ -70,8 +70,8 @@ enum BoardAutoCalibrator {
             let ay = max(0, min(h, y0)), by = max(0, min(h, y1))
             if bx <= ax || by <= ay { return (0, 0) }
             let area = (bx - ax) * (by - ay)
-            let s = integral[by * stride + bx] - integral[ay * stride + bx]
-                  - integral[by * stride + ax] + integral[ay * stride + ax]
+            let s = integral[by * rowStride + bx] - integral[ay * rowStride + bx]
+                  - integral[by * rowStride + ax] + integral[ay * rowStride + ax]
             return (s, area)
         }
 
@@ -200,13 +200,15 @@ enum BoardAutoCalibrator {
                 }
             }
         }
-        let blackAtBottom = topRed > bottomRed * 1.35 && Float(topRed) > Float(topDark) * 0.35
+        let blackAtBottom = Float(topRed) > Float(bottomRed) * 1.35 &&
+                            Float(topRed) > Float(topDark) * 0.35
 
+        let minX = Double(x0) / Double(w)
+        let maxX = Double(x0 + 8 * sx) / Double(w)
+        let minY = Double(y0) / Double(h)
+        let maxY = Double(y0 + 9 * sy) / Double(h)
         let calibration = BoardCalibration(
-            minX: Double(x0 / fw),
-            maxX: Double((x0 + 8 * sx) / fw),
-            minY: Double(y0 / fh),
-            maxY: Double((y0 + 9 * sy) / fh),
+            minX: minX, maxX: maxX, minY: minY, maxY: maxY,
             blackAtBottom: blackAtBottom
         ).sanitized()
 
