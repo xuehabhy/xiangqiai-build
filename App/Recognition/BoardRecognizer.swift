@@ -211,8 +211,10 @@ final class BoardRecognizer {
 
         let innerRatio = Float(warmInner) / Float(max(1, innerCount))
         let ringRatio = Float(warmRing) / Float(max(1, ringCount))
-        let discOccupied = (innerRatio - ringRatio) > 0.10 && innerRatio > 0.35
         let discRedness = warmInner > 0 ? Float(rednessSum) / Float(warmInner) : 0
+        // Reject green/wood board texture: real wooden discs have a warm R-G tint,
+        // while empty board squares score near zero or negative.
+        let discOccupied = (innerRatio - ringRatio) > 0.10 && innerRatio > 0.35 && discRedness > 18
 
         let quadrantsHit = quadrantInk.filter { $0 >= 12 }.count
         let inkOccupied = quadrantsHit >= 3 && (redTotal + darkTotal) >= 120
