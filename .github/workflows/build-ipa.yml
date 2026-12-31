@@ -1,0 +1,87 @@
+name: Build unsigned iOS IPA
+
+on:
+  workflow_dispatch:
+    inputs:
+      bundle_id:
+        description: "自定义唯一 Bundle ID（扩展自动加 .broadcast）"
+        required: true
+        default: "com.xqaihelper.p755087"
+  push:
+    branches: [ "main", "master" ]
+
+concurrency:
+  group: build-ipa
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select newest Xcode (prefer 27.x for iOS ScreenCaptureKit)
+        run: |
+          set -e
+          ls -d /Applications/Xcode*.app || true
+          XCODE_APP="$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -1 || true)"
+          if [ -z "$XCODE_APP" ]; then
+            XCODE_APP="$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+          fi
+          echo "Using $XCODE_APP"
+          sudo xcode-select -s "$XCODE_APP/Contents/Developer"
+          sudo xcodebuild -license accept || true
+          xcodebuild -version
+
+      - name: Build Pikafish XCFramework and generate Xcode project
+        env:
+          INPUT_BUNDLE_ID: ${{ inputs.bundle_id }}
+        run: |
+          chmod +x Scripts/*.sh
+          export SKIP_SIMULATOR=1
+          export BUNDLE_ID="${INPUT_BUNDLE_ID:-com.xqaihelper.p755087}"
+          echo "Bundle ID = $BUNDLE_ID"
+          ./Scripts/setup.sh
+
+      - name: Build unsigned iOS app
+        run: |
+          set -e
+          SDK_PATH="$(xcrun --sdk iphoneos --show-sdk-path)"
+          SCK_COND=""
+          if printf 'import ScreenCaptureKit\nlet _ = SCContentSharingPicker.self\n' | xcrun swiftc -typecheck -target arm64-apple-ios17.0 -sdk "$SDK_PATH" - ; then
+            SCK_COND="HAS_SCREENCAPTUREKIT_IOS27"
+          fi
+          echo "Swift extra condition: $SCK_COND"
+          xcodebuild -project XiangqiAI.xcodeproj \
+            -scheme XiangqiAI \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            SWIFT_ACTIVE_COMPILATION_CONDITIONS="$SCK_COND" \
+            build
+
+      - name: Package IPA
+        run: |
+          set -e
+          APP_PATH="build/DerivedData/Build/Products/Release-iphoneos/XiangqiAI.app"
+          test -d "$APP_PATH"
+          test -d "$APP_PATH/PlugIns/XiangqiBroadcast.appex"
+          mkdir -p build/ipa/Payload
+          cp -R "$APP_PATH" build/ipa/Payload/
+          cd build/ipa
+          /usr/bin/zip -qry ../XiangqiAI-unsigned.ipa Payload
+          ls -lh ../XiangqiAI-unsigned.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: XiangqiAI-unsigned-ipa
+          path: build/XiangqiAI-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14
