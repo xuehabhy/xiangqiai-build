@@ -146,7 +146,7 @@ sections["PBXBuildFile"] = sorted(sections["PBXBuildFile"])
 for path in all_refs:
     ext = Path(path).suffix
     ftype = file_type_map[ext]
-    extra = ", includeInIndex = 0" if ext == ".xcframework" else ""
+    extra = "; includeInIndex = 0" if ext == ".xcframework" else ""
     sections["PBXFileReference"].append(
         f"\t\t{uid('file', path)} /* {Path(path).name} */ = {{isa = PBXFileReference; lastKnownFileType = {ftype}; path = {q(Path(path).name)}; sourceTree = \"<group>\"{extra}; }};"
     )
