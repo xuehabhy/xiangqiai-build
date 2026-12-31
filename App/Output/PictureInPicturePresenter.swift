@@ -83,7 +83,6 @@ final class PictureInPicturePresenter: NSObject, ObservableObject {
         timer = nil
         pipController?.stopPictureInPicture()
         pipController = nil
-        displayLayer.stop()
         displayLayer.flushAndRemoveImage()
         hostView?.removeFromSuperview()
         hostView = nil
