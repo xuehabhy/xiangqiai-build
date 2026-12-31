@@ -52,7 +52,7 @@ enum PiPCardRenderer {
                      font: .boldSystemFont(ofSize: 42 * scale),
                      color: .white, maxWidth: textWidth)
             drawText(scoreText, at: CGPoint(x: tx, y: 118 * scale),
-                     font: .semiboldSystemFont(ofSize: 15 * scale),
+                     font: .systemFont(ofSize: 15 * scale, weight: .semibold),
                      color: UIColor(red: 0.35, green: 0.95, blue: 0.55, alpha: 1),
                      maxWidth: textWidth)
             drawText(subLine, at: CGPoint(x: tx, y: 150 * scale),
@@ -91,7 +91,7 @@ enum PiPCardRenderer {
         let wood = UIColor(red: 0.95, green: 0.83, blue: 0.58, alpha: 1).cgColor
         let line = UIColor(red: 0.42, green: 0.25, blue: 0.12, alpha: 1).cgColor
         ctx.setFillColor(wood)
-        ctx.fill(Path(roundedRect: rect, cornerRadius: 8).cgPath)
+        ctx.fill(UIBezierPath(roundedRect: rect, cornerRadius: 8).cgPath)
 
         let pad = rect.width * 0.085
         let stepX = (rect.width - pad * 2) / 8

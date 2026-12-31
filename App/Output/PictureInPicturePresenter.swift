@@ -33,12 +33,12 @@ final class PictureInPicturePresenter: NSObject, ObservableObject {
         // frames indefinitely and the PiP window stays pure black.
         if displayLayer.controlTimebase == nil {
             var tb: CMTimebase?
-            if CMTimebaseCreateWithMasterClock(kCFAllocatorDefault,
-                                               CMClockGetHostTimeClock(),
-                                               &tb) == noErr, let tb {
+            if CMTimebaseCreateWithMasterClock(allocator: kCFAllocatorDefault,
+                                               masterClock: CMClockGetHostTimeClock(),
+                                               timebaseOut: &tb) == noErr, let tb {
                 displayLayer.controlTimebase = tb
-                CMTimebaseSetTime(tb, .zero)
-                CMTimebaseSetRate(tb, 1.0)
+                CMTimebaseSetTime(tb, time: .zero)
+                CMTimebaseSetRate(tb, rate: 1.0)
             }
         }
 
