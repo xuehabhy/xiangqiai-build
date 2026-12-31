@@ -285,6 +285,7 @@ final class AppViewModel: ObservableObject {
         board = result.board
         uncertainIndices = result.uncertainIndices
         recognitionInfo = "模板命中 \(result.templateHits) · OCR \(result.ocrAttempts) · 待确认 \(uncertainIndices.count)"
+        refreshPiPIfNeeded()
 
         // Toggle side-to-move only on a newly stabilized board change caused by a move.
         if stableCount >= 2 && newPlacement != lastConfirmedPlacement {
@@ -460,16 +461,17 @@ final class AppViewModel: ObservableObject {
     }
 
     func refreshPiPIfNeeded() {
-        guard pip.isActive else { return }
+        guard pip.isPresenting else { return }
         pip.update(image: renderPiPImage())
     }
 
     private func renderPiPImage() -> UIImage {
-        PiPCardRenderer.image(
+        let idleHint = recognitionInfo.isEmpty ? "等待屏幕画面接入…" : "识别中：\(recognitionInfo)"
+        return PiPCardRenderer.image(
             bestNotation: engine.bestNotation.isEmpty ? "分析中…" : engine.bestNotation,
             scoreText: engine.scoreText,
             depthText: engine.isThinking ? "引擎计算中" : (engine.candidates.first.map { "深度 \($0.depth)" } ?? ""),
-            subLine: engine.bestUci.isEmpty ? "实时识别已连接" : "\(engine.bestUci) · 副招 \(engine.candidates.dropFirst().prefix(2).map(\.notation).joined(separator: " / "))",
+            subLine: engine.bestUci.isEmpty ? idleHint : "\(engine.bestUci) · 副招 \(engine.candidates.dropFirst().prefix(2).map(\.notation).joined(separator: " / "))",
             board: board,
             segment: bestSegment,
             blackAtBottom: calibration.blackAtBottom

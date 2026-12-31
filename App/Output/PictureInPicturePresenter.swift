@@ -6,52 +6,101 @@ import Foundation
 import SwiftUI
 import UIKit
 
+/// Floating tactical card shown over other apps through Picture in Picture.
+///
+/// Rendering notes (learned the hard way on iOS 18):
+/// - Pixel buffers handed to AVSampleBufferDisplayLayer MUST be IOSurface-backed, otherwise
+///   the layer silently shows nothing and the PiP window stays pure black.
+/// - The control timebase must be running (rate 1) and every enqueued frame carries the
+///   current timebase time as its presentation timestamp.
+/// - Frames are drawn with CoreGraphics (CGImage into the pixel buffer) instead of relying on
+///   an offscreen SwiftUI ImageRenderer, and the layer is attached to a real view in the key window.
 @MainActor
 final class PictureInPicturePresenter: NSObject, ObservableObject {
     @Published private(set) var isActive = false
     @Published private(set) var statusMessage = ""
 
+    private let renderWidth = 480
+    private let renderHeight = 300
+
     private var pipController: AVPictureInPictureController?
     private let displayLayer = AVSampleBufferDisplayLayer()
     private let playbackDelegate = PiPPlaybackDelegate()
     private var hostView: UIView?
+    private var timebase: CMTimebase?
     private var timer: Timer?
     private var currentImage: UIImage?
     private var frameTick: Int64 = 0
+
+    /// True while a PiP session has been started (even before the system reports "did start").
+    var isPresenting: Bool { pipController != nil }
 
     override init() {
         super.init()
         playbackDelegate.controllerDidChangeState = { [weak self] _ in
             Task { @MainActor in self?.pipController?.invalidatePlaybackState() }
         }
-    }
-
-    private func prepareLayer(size: CGSize = CGSize(width: 480, height: 300)) {
-        displayLayer.videoGravity = .resizeAspect
-        displayLayer.frame = CGRect(origin: .zero, size: size)
-        // Without a running control timebase, AVSampleBufferDisplayLayer holds enqueued
-        // frames indefinitely and the PiP window stays pure black.
-        if displayLayer.controlTimebase == nil {
-            var tb: CMTimebase?
-            if CMTimebaseCreateWithMasterClock(allocator: kCFAllocatorDefault,
-                                               masterClock: CMClockGetHostTimeClock(),
-                                               timebaseOut: &tb) == noErr, let tb {
-                displayLayer.controlTimebase = tb
-                CMTimebaseSetTime(tb, time: .zero)
-                CMTimebaseSetRate(tb, rate: 1.0)
+        playbackDelegate.onPlayingChange = { [weak self] playing in
+            Task { @MainActor in
+                guard let self else { return }
+                if let tb = self.timebase {
+                    CMTimebaseSetRate(tb, rate: playing ? 1.0 : 0.0)
+                }
+                if playing { self.enqueueCurrentFrame() }
             }
         }
+    }
 
-        guard hostView == nil,
-              let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
-              let window = scene.windows.first else { return }
-        let host = UIView(frame: CGRect(x: 0, y: 0, width: 1, height: 1))
+    // MARK: - Setup
+
+    private func activeWindow() -> UIWindow? {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        for scene in scenes {
+            if let key = scene.windows.first(where: { $0.isKeyWindow }) { return key }
+        }
+        for scene in scenes {
+            if let visible = scene.windows.first(where: { !$0.isHidden && $0.alpha > 0 }) { return visible }
+        }
+        return scenes.first?.windows.first
+    }
+
+    private func prepareLayer() {
+        // A running control timebase is required; without it AVSampleBufferDisplayLayer
+        // holds every enqueued frame and the PiP window stays black.
+        if timebase == nil {
+            var tb: CMTimebase?
+            let status = CMTimebaseCreateWithMasterClock(allocator: kCFAllocatorDefault,
+                                                         masterClock: CMClockGetHostTimeClock(),
+                                                         timebaseOut: &tb)
+            if status == noErr, let tb {
+                CMTimebaseSetTime(tb, time: .zero)
+                CMTimebaseSetRate(tb, rate: 1.0)
+                timebase = tb
+            }
+        }
+        if let timebase {
+            displayLayer.controlTimebase = timebase
+            CMTimebaseSetRate(timebase, rate: 1.0)
+        }
+        displayLayer.videoGravity = .resizeAspect
+        displayLayer.frame = CGRect(x: 0, y: 0, width: renderWidth, height: renderHeight)
+        displayLayer.preventsDisplaySleepDuringVideoPlayback = false
+
+        guard hostView == nil, let window = activeWindow() else { return }
+        // The layer has to live inside the view hierarchy. Keep the carrier view almost
+        // invisible so it doesn't cover the app UI; PiP reads the layer's contents directly.
+        let host = UIView(frame: CGRect(x: 0, y: 0, width: renderWidth, height: renderHeight))
+        host.backgroundColor = .clear
         host.alpha = 0.01
+        host.clipsToBounds = false
         host.isUserInteractionEnabled = false
         host.layer.addSublayer(displayLayer)
         window.addSubview(host)
         hostView = host
+        window.bringSubviewToFront(host)
     }
+
+    // MARK: - Public control
 
     func start(with image: UIImage) {
         stop()
@@ -60,7 +109,7 @@ final class PictureInPicturePresenter: NSObject, ObservableObject {
             return
         }
 
-        // Configure audio session so PiP stays alive above other apps (requires audio background mode).
+        // Keep the audio session alive so the app keeps running in the background.
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.mixWithOthers])
         try? AVAudioSession.sharedInstance().setActive(true)
 
@@ -77,16 +126,24 @@ final class PictureInPicturePresenter: NSObject, ObservableObject {
         controller.requiresLinearPlayback = true
         pipController = controller
 
+        // Push several frames before the system grabs the layer snapshot.
         enqueueCurrentFrame()
+        enqueueCurrentFrame()
+
         controller.startPictureInPicture()
 
-        // iOS sometimes keeps PiP playback paused until the state is invalidated.
         for delay in [0.3, 1.0, 2.0] {
-            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak controller] in
-                controller?.invalidatePlaybackState()
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                Task { @MainActor in
+                    guard let self else { return }
+                    if let tb = self.timebase { CMTimebaseSetRate(tb, rate: 1.0) }
+                    self.enqueueCurrentFrame()
+                    self.pipController?.invalidatePlaybackState()
+                }
             }
         }
 
+        timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 0.3, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.enqueueCurrentFrame() }
         }
@@ -94,7 +151,7 @@ final class PictureInPicturePresenter: NSObject, ObservableObject {
 
     func update(image: UIImage) {
         currentImage = image
-        if isActive { enqueueCurrentFrame() }
+        if pipController != nil { enqueueCurrentFrame() }
     }
 
     func stop() {
@@ -102,47 +159,75 @@ final class PictureInPicturePresenter: NSObject, ObservableObject {
         timer = nil
         pipController?.stopPictureInPicture()
         pipController = nil
+        teardown()
+    }
+
+    private func teardown() {
         displayLayer.flushAndRemoveImage()
-        displayLayer.controlTimebase = nil
         hostView?.removeFromSuperview()
         hostView = nil
         isActive = false
     }
 
-    private func enqueueCurrentFrame() {
-        guard let image = currentImage else { return }
-        let width = 480, height = 300
-        var pixelBuffer: CVPixelBuffer?
+    // MARK: - Frame rendering
+
+    private func makePixelBuffer() -> CVPixelBuffer? {
+        let ioSurfaceProps: [CFString: Any] = [:]
         let attrs: [CFString: Any] = [
             kCVPixelBufferCGImageCompatibilityKey: true,
-            kCVPixelBufferCGBitmapContextCompatibilityKey: true
+            kCVPixelBufferCGBitmapContextCompatibilityKey: true,
+            kCVPixelBufferIOSurfacePropertiesKey: ioSurfaceProps as CFDictionary,
+            kCVPixelBufferPixelFormatTypeKey: kCVPixelFormatType_32BGRA
         ]
-        guard CVPixelBufferCreate(kCFAllocatorDefault, width, height,
-                                  kCVPixelFormatType_32BGRA, attrs as CFDictionary,
-                                  &pixelBuffer) == kCVReturnSuccess, let buffer = pixelBuffer else { return }
+        var pixelBuffer: CVPixelBuffer?
+        let status = CVPixelBufferCreate(kCFAllocatorDefault, renderWidth, renderHeight,
+                                         kCVPixelFormatType_32BGRA, attrs as CFDictionary,
+                                         &pixelBuffer)
+        guard status == kCVReturnSuccess else { return nil }
+        return pixelBuffer
+    }
 
+    private func render(_ image: UIImage, into buffer: CVPixelBuffer) -> Bool {
         CVPixelBufferLockBaseAddress(buffer, [])
         defer { CVPixelBufferUnlockBaseAddress(buffer, []) }
         guard let base = CVPixelBufferGetBaseAddress(buffer),
               let ctx = CGContext(
-                  data: base, width: width, height: height, bitsPerComponent: 8,
+                  data: base, width: renderWidth, height: renderHeight, bitsPerComponent: 8,
                   bytesPerRow: CVPixelBufferGetBytesPerRow(buffer),
                   space: CGColorSpaceCreateDeviceRGB(),
                   bitmapInfo: CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue
-              ) else { return }
+              ) else { return false }
 
         ctx.setFillColor(UIColor(red: 0.09, green: 0.10, blue: 0.12, alpha: 1).cgColor)
-        ctx.fill(CGRect(x: 0, y: 0, width: width, height: height))
-        UIGraphicsPushContext(ctx)
-        image.draw(in: CGRect(x: 0, y: 0, width: width, height: height))
-        UIGraphicsPopContext()
+        ctx.fill(CGRect(x: 0, y: 0, width: renderWidth, height: renderHeight))
+
+        if let cg = image.cgImage {
+            ctx.saveGState()
+            // CGContext origin is bottom-left; flip so the card is upright.
+            ctx.translateBy(x: 0, y: CGFloat(renderHeight))
+            ctx.scaleBy(x: 1, y: -1)
+            ctx.interpolationQuality = .high
+            ctx.draw(cg, in: CGRect(x: 0, y: 0, width: renderWidth, height: renderHeight))
+            ctx.restoreGState()
+        } else {
+            UIGraphicsPushContext(ctx)
+            image.draw(in: CGRect(x: 0, y: 0, width: renderWidth, height: renderHeight))
+            UIGraphicsPopContext()
+        }
+        return true
+    }
+
+    private func enqueueCurrentFrame() {
+        guard let image = currentImage,
+              let buffer = makePixelBuffer(),
+              render(image, into: buffer) else { return }
 
         var formatDesc: CMVideoFormatDescription?
         guard CMVideoFormatDescriptionCreateForImageBuffer(
             allocator: kCFAllocatorDefault, imageBuffer: buffer, formatDescriptionOut: &formatDesc
         ) == noErr, let formatDesc else { return }
 
-        let now = displayLayer.controlTimebase.map { CMTimebaseGetTime($0) }
+        let now = timebase.map { CMTimebaseGetTime($0) }
             ?? CMTime(value: frameTick * 3, timescale: 10)
         var timing = CMSampleTimingInfo(
             duration: CMTime(value: 3, timescale: 10),
@@ -157,7 +242,13 @@ final class PictureInPicturePresenter: NSObject, ObservableObject {
         ) == noErr, let sampleBuffer else { return }
 
         frameTick += 1
-        if displayLayer.status == .failed { displayLayer.flush() }
+
+        if displayLayer.status == .failed || displayLayer.requiresFlushToResumeDecoding {
+            if let error = displayLayer.error {
+                statusMessage = "悬浮窗渲染异常已重置：\(error.localizedDescription)"
+            }
+            displayLayer.flush()
+        }
         displayLayer.enqueue(sampleBuffer)
     }
 }
@@ -167,12 +258,18 @@ extension PictureInPicturePresenter: AVPictureInPictureControllerDelegate {
         Task { @MainActor in
             self.isActive = true
             self.statusMessage = "悬浮战术卡已开启（双指捏合可缩放大小，拖到棋盘外不遮挡的位置）"
+            if let tb = self.timebase { CMTimebaseSetRate(tb, rate: 1.0) }
+            self.enqueueCurrentFrame()
+            self.pipController?.invalidatePlaybackState()
         }
     }
 
     nonisolated func pictureInPictureControllerDidStopPictureInPicture(_ controller: AVPictureInPictureController) {
         Task { @MainActor in
-            self.stop()
+            self.timer?.invalidate()
+            self.timer = nil
+            self.pipController = nil
+            self.teardown()
         }
     }
 
@@ -188,11 +285,13 @@ extension PictureInPicturePresenter: AVPictureInPictureControllerDelegate {
 private final class PiPPlaybackDelegate: NSObject, AVPictureInPictureSampleBufferPlaybackDelegate {
     var paused = false
     var controllerDidChangeState: ((Bool) -> Void)?
+    var onPlayingChange: ((Bool) -> Void)?
 
     func pictureInPictureController(_ pictureInPictureController: AVPictureInPictureController,
                                     setPlaying playing: Bool) {
         paused = !playing
         controllerDidChangeState?(paused)
+        onPlayingChange?(playing)
     }
 
     func pictureInPictureControllerTimeRangeForPlayback(_ pictureInPictureController: AVPictureInPictureController) -> CMTimeRange {
