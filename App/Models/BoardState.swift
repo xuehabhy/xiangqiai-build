@@ -58,7 +58,7 @@ struct BoardState: Equatable {
                     file += skip
                 } else if pieceChars.contains(ch) {
                     guard file < 9 else { return nil }
-                    board.setPiece(String(ch), file: file, rank: rank)
+                    board[file, rank] = String(ch)
                     file += 1
                 } else {
                     return nil
