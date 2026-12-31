@@ -149,11 +149,13 @@ final class AppViewModel: ObservableObject {
 
     func stopLiveCapture() {
         if isReplayKitActive { stopReplayKitMode() }
+        #if HAS_SCREENCAPTUREKIT_IOS27
         if #available(iOS 27.0, *) {
             if let manager = screenCaptureObject as? ScreenCaptureManager {
                 Task { await manager.stopCapture() }
             }
         }
+        #endif
         isLiveCapturing = false
         engine.cancel()
         speaker.resetLastSpoken()
