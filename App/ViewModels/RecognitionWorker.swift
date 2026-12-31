@@ -10,6 +10,7 @@ final class RecognitionWorker: @unchecked Sendable {
     private var inProgress = false
     private var lastFingerprint: [UInt8] = []
     private var lastAppliedCalibration: BoardCalibration?
+    private var lastResult: RecognitionResult?
 
     func submit(image: CGImage,
                 calibration: BoardCalibration,
@@ -52,8 +53,13 @@ final class RecognitionWorker: @unchecked Sendable {
             if !force && !calChanged {
                 let diff = BoardRecognizer.meanDifference(fingerprint, previousFingerprint)
                 if diff < 0.8 {
-                    lock.lock(); inProgress = false; lock.unlock()
-                    completion(nil)
+                    // Frame unchanged: re-emit the cached recognition so the caller can count
+                    // stability and trigger analysis on a still board (not only after moves).
+                    lock.lock()
+                    let cached = lastResult
+                    inProgress = false
+                    lock.unlock()
+                    completion(cached)
                     return
                 }
             }
@@ -64,6 +70,7 @@ final class RecognitionWorker: @unchecked Sendable {
             lock.lock()
             lastFingerprint = fingerprint
             lastAppliedCalibration = effective
+            lastResult = result
             inProgress = false
             lock.unlock()
             completion(result)
