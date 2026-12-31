@@ -29,6 +29,18 @@ final class PictureInPicturePresenter: NSObject, ObservableObject {
     private func prepareLayer(size: CGSize = CGSize(width: 480, height: 300)) {
         displayLayer.videoGravity = .resizeAspect
         displayLayer.frame = CGRect(origin: .zero, size: size)
+        // Without a running control timebase, AVSampleBufferDisplayLayer holds enqueued
+        // frames indefinitely and the PiP window stays pure black.
+        if displayLayer.controlTimebase == nil {
+            var tb: CMTimebase?
+            if CMTimebaseCreateWithMasterClock(kCFAllocatorDefault,
+                                               CMClockGetHostTimeClock(),
+                                               &tb) == noErr, let tb {
+                displayLayer.controlTimebase = tb
+                CMTimebaseSetTime(tb, .zero)
+                CMTimebaseSetRate(tb, 1.0)
+            }
+        }
 
         guard hostView == nil,
               let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
@@ -68,7 +80,14 @@ final class PictureInPicturePresenter: NSObject, ObservableObject {
         enqueueCurrentFrame()
         controller.startPictureInPicture()
 
-        timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
+        // iOS sometimes keeps PiP playback paused until the state is invalidated.
+        for delay in [0.3, 1.0, 2.0] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak controller] in
+                controller?.invalidatePlaybackState()
+            }
+        }
+
+        timer = Timer.scheduledTimer(withTimeInterval: 0.3, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.enqueueCurrentFrame() }
         }
     }
@@ -84,6 +103,7 @@ final class PictureInPicturePresenter: NSObject, ObservableObject {
         pipController?.stopPictureInPicture()
         pipController = nil
         displayLayer.flushAndRemoveImage()
+        displayLayer.controlTimebase = nil
         hostView?.removeFromSuperview()
         hostView = nil
         isActive = false
@@ -122,9 +142,11 @@ final class PictureInPicturePresenter: NSObject, ObservableObject {
             allocator: kCFAllocatorDefault, imageBuffer: buffer, formatDescriptionOut: &formatDesc
         ) == noErr, let formatDesc else { return }
 
+        let now = displayLayer.controlTimebase.map { CMTimebaseGetTime($0) }
+            ?? CMTime(value: frameTick * 3, timescale: 10)
         var timing = CMSampleTimingInfo(
-            duration: CMTime(value: 5, timescale: 10),
-            presentationTimeStamp: CMTime(value: frameTick * 5, timescale: 10),
+            duration: CMTime(value: 3, timescale: 10),
+            presentationTimeStamp: now,
             decodeTimeStamp: .invalid
         )
         var sampleBuffer: CMSampleBuffer?

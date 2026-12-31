@@ -465,7 +465,7 @@ final class AppViewModel: ObservableObject {
     }
 
     private func renderPiPImage() -> UIImage {
-        let card = PiPCardView(
+        PiPCardRenderer.image(
             bestNotation: engine.bestNotation.isEmpty ? "分析中…" : engine.bestNotation,
             scoreText: engine.scoreText,
             depthText: engine.isThinking ? "引擎计算中" : (engine.candidates.first.map { "深度 \($0.depth)" } ?? ""),
@@ -474,9 +474,6 @@ final class AppViewModel: ObservableObject {
             segment: bestSegment,
             blackAtBottom: calibration.blackAtBottom
         )
-        let renderer = ImageRenderer(content: card.frame(width: 480, height: 300))
-        renderer.scale = 2
-        return renderer.uiImage ?? UIImage()
     }
 
     var bestSegment: MoveSegment? {
