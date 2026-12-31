@@ -247,7 +247,7 @@ struct ReplayKitSectionView: View {
                 .tint(.orange)
             }
 
-            Text("用法：点击后悬浮窗立即出现，系统直播面板自动弹出 → 选「象棋AI读屏」→ 点「开始直播」→ 直接切去象棋 App 下棋，悬浮窗实时显示正招。悬浮窗可双指捏合缩放、拖到棋盘外。第一次使用：开播后切回助手 →「棋盘校准」点「抓取当前屏幕帧」对齐青点 → 到「校对/训练」修正错字训练皮肤。")
+            Text("用法：点「一键开启实时读屏」→ 悬浮窗立即出现、系统直播面板自动弹出 → 选「象棋AI读屏」→ 点「开始直播」→ 直接切到 JJ象棋 下棋即可。棋盘、朝向与皮肤完全自动识别，无需手动校准；悬浮窗可双指捏合缩放、拖到棋盘外。")
                 .font(.caption2)
                 .foregroundColor(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

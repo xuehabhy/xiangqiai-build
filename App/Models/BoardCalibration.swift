@@ -3,13 +3,15 @@ import Foundation
 
 struct BoardCalibration: Codable, Equatable {
     // Normalized positions (0...1 of captured frame) of the outer grid intersections.
-    var minX: Double = 0.06
-    var minY: Double = 0.25
-    var maxX: Double = 0.94
-    var maxY: Double = 0.75
+    // Defaults are measured from a real JJ象棋 screen; auto-calibration overrides them
+    // for other apps or orientations on the first frame.
+    var minX: Double = 0.067
+    var minY: Double = 0.281
+    var maxX: Double = 0.933
+    var maxY: Double = 0.715
 
-    // false = 红方在屏幕下方（常见默认）；true = 黑方在屏幕下方。
-    var blackAtBottom: Bool = false
+    // false = 红方在屏幕下方；true = 黑方在屏幕下方（JJ象棋 默认红上黑下）。
+    var blackAtBottom: Bool = true
 
     func sanitized() -> BoardCalibration {
         var c = self

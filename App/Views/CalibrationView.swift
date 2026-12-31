@@ -11,16 +11,22 @@ struct CalibrationView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("为什么必须先校准棋盘框？").font(.headline)
-                        Text("每个象棋 App 的皮肤和棋盘位置都不同。校准的目标是让绿色网格的 90 个交叉点准确落在屏幕棋盘的 90 个棋子落点上，偏差越小识别越准。")
+                        Text("全自动校准（默认开启）").font(.headline)
+                        Text("开启读屏后，助手会从画面自动检测棋盘 9×10 交叉点、棋子圆盘与红黑朝向（适配 JJ象棋 等皮肤），无需手动拖动滑块，直接下棋即可。")
                             .font(.subheadline)
                             .foregroundColor(.secondary)
-                        Text("推荐流程：1）开始实时屏幕采集并切到象棋 App；2）回到本页点“抓取当前屏幕帧”；3）调整下面四个滑块；4）点“用新校准重新识别”。")
+                        Text(model.autoCalibrationStatus)
                             .font(.caption)
                             .foregroundColor(.blue)
+                        Toggle("自动校准棋盘与朝向", isOn: $model.autoCalibrationEnabled)
+                            .font(.subheadline)
                     }
                     .padding(12)
                     .background(RoundedRectangle(cornerRadius: 12).fill(Color(.secondarySystemGroupedBackground)))
+
+                    Text("以下滑块仅作备用：若极少数特殊皮肤自动识别不准确，可抓取/导入截图后手动微调。")
+                        .font(.caption2)
+                        .foregroundColor(.secondary)
 
                     HStack {
                         Button("抓取当前屏幕帧") { model.captureCalibrationSnapshot() }

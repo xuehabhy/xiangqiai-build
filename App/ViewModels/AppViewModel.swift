@@ -11,8 +11,12 @@ final class AppViewModel: ObservableObject {
     @Published var sideToMove: Side = .red
     @Published var uncertainIndices: Set<Int> = []
 
-    @Published var statusMessage: String = "准备就绪。首次使用建议先导入一张象棋截图校准棋盘框。"
+    @Published var statusMessage: String = "准备就绪。开启读屏后会自动识别棋盘，无需手动校准。"
     @Published var recognitionInfo: String = ""
+    @Published var autoCalibrationEnabled: Bool = true {
+        didSet { UserDefaults.standard.set(autoCalibrationEnabled, forKey: Self.autoCalibrationKey) }
+    }
+    @Published var autoCalibrationStatus: String = "自动校准已开启（首次收到画面即自动对齐棋盘与朝向）"
     @Published var isLiveCapturing: Bool = false
     @Published var isReplayKitActive: Bool = false
     @Published var replayKitStatus: String = "未开启。适合 iOS 18～26：通过系统屏幕广播后台自动分析并语音报招。"
@@ -25,6 +29,7 @@ final class AppViewModel: ObservableObject {
                 calibration = clean
                 return
             }
+            lastAutoLearnedCalibrationKey = ""
             if let data = try? JSONEncoder().encode(clean) {
                 UserDefaults.standard.set(data, forKey: Self.calibrationDefaultsKey)
             }
@@ -45,6 +50,7 @@ final class AppViewModel: ObservableObject {
     let pip = PictureInPicturePresenter()
 
     private static let calibrationDefaultsKey = "xiangqi.boardCalibration.v1"
+    private static let autoCalibrationKey = "xiangqi.autoCalibration.v1"
     private let worker = RecognitionWorker()
 
     private var latestCGImage: CGImage?
@@ -53,6 +59,7 @@ final class AppViewModel: ObservableObject {
     private var stableCount = 0
     private var lastConfirmedPlacement = ""
     private var lastAnalyzedPlacement = ""
+    private var lastAutoLearnedCalibrationKey = ""
     private var cancellables = Set<AnyCancellable>()
     private var screenCaptureObject: AnyObject?
     private let replayReceiver = ReplayKitReceiver()
@@ -64,6 +71,9 @@ final class AppViewModel: ObservableObject {
         if let data = UserDefaults.standard.data(forKey: Self.calibrationDefaultsKey),
            let decoded = try? JSONDecoder().decode(BoardCalibration.self, from: data) {
             calibration = decoded
+        }
+        if UserDefaults.standard.object(forKey: Self.autoCalibrationKey) != nil {
+            autoCalibrationEnabled = UserDefaults.standard.bool(forKey: Self.autoCalibrationKey)
         }
         board = .start()
         lastCandidatePlacement = board.placementFEN()
@@ -84,7 +94,7 @@ final class AppViewModel: ObservableObject {
                 guard let self, self.isReplayKitActive else { return }
                 if !self.hasReceivedReplayFrame {
                     self.hasReceivedReplayFrame = true
-                    self.replayKitStatus = "屏幕画面接入正常！切到象棋 App 后自动识别，悬浮窗实时显示正招（首次使用请先在「棋盘校准」对齐棋盘框）。"
+                    self.replayKitStatus = "屏幕画面接入正常！切到 JJ象棋 后自动对齐棋盘并识别，悬浮窗实时显示正招。"
                 }
                 self.handleFrame(image, force: false)
             }
@@ -219,17 +229,50 @@ final class AppViewModel: ObservableObject {
 
     private func handleFrame(_ image: CGImage, force: Bool = false) {
         let cal = calibration
-        worker.submit(image: image, calibration: cal, force: force) { [weak self] result in
+        let autoEnabled = autoCalibrationEnabled
+        worker.submit(image: image, calibration: cal, autoCalibrate: autoEnabled, force: force) { [weak self] result in
             guard let result else { return }
             Task { @MainActor in
-                guard let self, cal == self.calibration else { return }
+                guard let self else { return }
                 self.latestCGImage = image
+                if let auto = result.autoCalibration, auto != self.calibration {
+                    self.calibration = auto
+                    self.autoCalibrationStatus = "已自动对齐棋盘（无需手动调滑块）"
+                }
                 self.applyRecognition(result)
             }
         }
     }
 
+    /// On a standard opening position, occupied squares tell us the exact piece on each square.
+    /// Use that to learn the current app's skin templates automatically (no manual correction).
+    private func autoLearnStartingSkin(_ result: RecognitionResult) -> Bool {
+        guard result.templateHits < 24, result.featuresByLogicalIndex.count >= 30 else { return false }
+        let signature = "\(calibration.minX)_\(calibration.maxX)_\(calibration.minY)_\(calibration.maxY)_\(calibration.blackAtBottom)"
+        guard signature != lastAutoLearnedCalibrationKey else { return false }
+        let reference = BoardState.start()
+        for index in 0..<90 {
+            let f = index % 9, r = index / 9
+            if (reference[f, r] != nil) != (result.board[f, r] != nil) { return false }
+        }
+        var learned = 0
+        for index in 0..<90 {
+            let f = index % 9, r = index / 9
+            guard let code = reference[f, r], let feature = result.featuresByLogicalIndex[index] else { continue }
+            worker.recognizer.templateStore.add(pieceCode: code, feature: feature)
+            learned += 1
+        }
+        guard learned >= 32 else { return false }
+        lastAutoLearnedCalibrationKey = signature
+        statusMessage = "已自动学会当前棋软皮肤（\(learned) 个棋子模板），后续对局无需校对。"
+        return true
+    }
+
     private func applyRecognition(_ result: RecognitionResult) {
+        if autoLearnStartingSkin(result), let image = latestCGImage {
+            handleFrame(image, force: true)
+            return
+        }
         let newPlacement = result.board.placementFEN()
         if newPlacement == lastCandidatePlacement {
             stableCount += 1

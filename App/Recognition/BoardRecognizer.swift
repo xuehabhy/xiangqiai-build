@@ -8,6 +8,7 @@ struct RecognitionResult {
     var featuresByLogicalIndex: [Int: [Float]]
     var templateHits: Int
     var ocrAttempts: Int
+    var autoCalibration: BoardCalibration? = nil
 
     var confidenceHint: Double {
         let occupied = board.squares.compactMap { $0 }.count
@@ -22,7 +23,8 @@ final class BoardRecognizer {
 
     private let dimension = 20 // 20x20 cells x 2 ink channels = 800 features
     private let templateThreshold: Float = 0.74
-    private let maxOCRPerFrame = 20
+    private let confidentTemplateThreshold: Float = 0.84
+    private let maxOCRPerFrame = 36
 
     // MARK: - Frame fingerprint (cheap change detector)
 
@@ -80,21 +82,39 @@ final class BoardRecognizer {
 
                 featuresByIndex[logicalIndex] = analysis.feature
 
+                // Confident learned template first (fast, exact for the learned skin).
+                var templateCode: String?
+                var fallbackCode: String?
                 if let hit = templateStore.match(feature: analysis.feature, isRed: analysis.isRed),
-                   hit.score >= templateThreshold,
                    let code = Self.mapKindAndColor(kind: String(hit.code.uppercased().prefix(1)), isRed: analysis.isRed) {
+                    if hit.score >= confidentTemplateThreshold {
+                        templateCode = code
+                    } else if hit.score >= templateThreshold {
+                        fallbackCode = code
+                    }
+                }
+                if let code = templateCode {
                     board[logical.file, logical.rank] = code
                     templateHits += 1
                     continue
                 }
 
+                // JJ象棋 uses calligraphic glyphs whose ink blobs are too similar for generic
+                // templates, so Vision OCR takes priority until the skin's own templates are learned.
+                var kind: String?
                 if ocrAttempts < maxOCRPerFrame {
                     ocrAttempts += 1
-                    if let kind = recognizeKindWithOCR(rgba),
-                       let code = Self.mapKindAndColor(kind: kind, isRed: analysis.isRed) {
-                        board[logical.file, logical.rank] = code
-                        continue
-                    }
+                    kind = recognizeKindWithOCR(rgba)
+                }
+                if let kind,
+                   let code = Self.mapKindAndColor(kind: kind, isRed: analysis.isRed) {
+                    board[logical.file, logical.rank] = code
+                    continue
+                }
+                if let fallbackCode {
+                    board[logical.file, logical.rank] = fallbackCode
+                    templateHits += 1
+                    continue
                 }
 
                 // Keep a visible placeholder, but flag it so auto-play never silently trusts it.
@@ -118,6 +138,7 @@ final class BoardRecognizer {
         let occupied: Bool
         let isRed: Bool
         let feature: [Float]
+        let discRedness: Float   // average R-G of warm disc pixels, for skins with faint glyphs
     }
 
     private func renderRGBA(_ image: CGImage, size: Int) -> [UInt8]? {
@@ -142,19 +163,34 @@ final class BoardRecognizer {
         var sampleCounts = [Float](repeating: 0, count: n * n)
         var quadrantInk = [Int](repeating: 0, count: 4)
         var redTotal = 0, darkTotal = 0
+        var warmInner = 0, innerCount = 0, warmRing = 0, ringCount = 0, rednessSum = 0
 
         for y in 0..<64 {
             for x in 0..<64 {
                 let dx = x - 32, dy = y - 32
-                if dx * dx + dy * dy > 29 * 29 { continue }
+                let dist2 = dx * dx + dy * dy
+                if dist2 > 30 * 30 { continue }
                 // Exclude grid crosshair bands passing through intersection centers.
                 if abs(dx) <= 3 || abs(dy) <= 3 { continue }
 
                 let offset = (y * 64 + x) * 4
                 let r = Int(rgba[offset]), g = Int(rgba[offset + 1]), b = Int(rgba[offset + 2])
-                let isVividRed = (r > 120 && r - g >= 62 && g < 118)
-                let isDarkInk = (r < 88 && g < 88 && b < 88) ||
-                    (max(r, max(g, b)) - min(r, min(g, b)) > 55 && min(r, min(g, b)) < 105 && r - g < 15)
+                let isVividRed = (r > 110 && r - g >= 50 && g < 130)
+                let isDarkInk = (r < 100 && g < 100 && b < 100) ||
+                    (max(r, max(g, b)) - min(r, min(g, b)) > 50 && min(r, min(g, b)) < 112 && r - g < 18)
+
+                let warmBalance = ((r - b) + (g - b)) / 2
+                let isWarmDisc = (r > 100 && b < 175 && warmBalance > 18)
+                if dist2 <= 22 * 22 {
+                    innerCount += 1
+                    if isWarmDisc {
+                        warmInner += 1
+                        rednessSum += r - g
+                    }
+                } else if dist2 >= 24 * 24 {
+                    ringCount += 1
+                    if isWarmDisc { warmRing += 1 }
+                }
 
                 let gx = min(n - 1, x * n / 64)
                 let gy = min(n - 1, y * n / 64)
@@ -173,9 +209,17 @@ final class BoardRecognizer {
             }
         }
 
+        let innerRatio = Float(warmInner) / Float(max(1, innerCount))
+        let ringRatio = Float(warmRing) / Float(max(1, ringCount))
+        let discOccupied = (innerRatio - ringRatio) > 0.10 && innerRatio > 0.35
+        let discRedness = warmInner > 0 ? Float(rednessSum) / Float(warmInner) : 0
+
         let quadrantsHit = quadrantInk.filter { $0 >= 12 }.count
-        let occupied = quadrantsHit >= 3 && (redTotal + darkTotal) >= 120
-        let isRed = redTotal > Int(Double(darkTotal) * 0.65)
+        let inkOccupied = quadrantsHit >= 3 && (redTotal + darkTotal) >= 120
+        let occupied = inkOccupied || discOccupied
+        let isRed = (redTotal + darkTotal) >= 60
+            ? redTotal > Int(Double(darkTotal) * 0.65)
+            : discRedness > 45
 
         var feature = [Float](repeating: 0, count: n * n * 2)
         for i in 0..<(n * n) {
@@ -183,7 +227,7 @@ final class BoardRecognizer {
             feature[i] = redGrid[i] / denom
             feature[n * n + i] = darkGrid[i] / denom
         }
-        return PatchAnalysis(occupied: occupied, isRed: isRed, feature: feature)
+        return PatchAnalysis(occupied: occupied, isRed: isRed, feature: feature, discRedness: discRedness)
     }
 
     // MARK: - Vision OCR fallback for unseen pieces
@@ -193,8 +237,8 @@ final class BoardRecognizer {
         var clean = [UInt8](repeating: 255, count: 64 * 64 * 4)
         for i in 0..<(64 * 64) {
             let r = Int(rgba[i * 4]), g = Int(rgba[i * 4 + 1]), b = Int(rgba[i * 4 + 2])
-            let red = (r > 120 && r - g >= 62 && g < 118)
-            let dark = (r < 88 && g < 88 && b < 88)
+            let red = (r > 110 && r - g >= 50 && g < 130)
+            let dark = (r < 110 && g < 105 && b < 100)
             if red || dark {
                 clean[i * 4] = 0; clean[i * 4 + 1] = 0; clean[i * 4 + 2] = 0
             }
