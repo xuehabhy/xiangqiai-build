@@ -208,7 +208,7 @@ enum BoardAutoCalibrator {
         let minY = Double(y0) / Double(h)
         let maxY = Double(y0 + 9 * sy) / Double(h)
         let calibration = BoardCalibration(
-            minX: minX, maxX: maxX, minY: minY, maxY: maxY,
+            minX: minX, minY: minY, maxX: maxX, maxY: maxY,
             blackAtBottom: blackAtBottom
         ).sanitized()
 
