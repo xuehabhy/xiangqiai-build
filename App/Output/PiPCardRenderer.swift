@@ -91,7 +91,8 @@ enum PiPCardRenderer {
         let wood = UIColor(red: 0.95, green: 0.83, blue: 0.58, alpha: 1).cgColor
         let line = UIColor(red: 0.42, green: 0.25, blue: 0.12, alpha: 1).cgColor
         ctx.setFillColor(wood)
-        ctx.fill(UIBezierPath(roundedRect: rect, cornerRadius: 8).cgPath)
+        ctx.addPath(UIBezierPath(roundedRect: rect, cornerRadius: 8).cgPath)
+        ctx.fillPath()
 
         let pad = rect.width * 0.085
         let stepX = (rect.width - pad * 2) / 8
