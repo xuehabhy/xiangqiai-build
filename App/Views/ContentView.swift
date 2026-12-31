@@ -150,7 +150,7 @@ struct LiveAssistantView: View {
 
                     VStack(spacing: 8) {
                         Toggle("识别稳定后自动计算正招", isOn: $model.autoAnalyze)
-                        Toggle("语音播报正招（中文走法）", isOn: $model.voiceEnabled)
+                        Toggle("语音播报正招（默认关，悬浮窗为主）", isOn: $model.voiceEnabled)
                         Toggle("后台时发送正招横幅通知", isOn: $model.notificationEnabled)
                         HStack {
                             Text("单次思考 \(String(format: "%.1f", model.movetimeMs / 1000.0)) 秒")
@@ -230,7 +230,7 @@ struct ReplayKitSectionView: View {
                     .background(RoundedRectangle(cornerRadius: 10).fill(Color(.tertiarySystemGroupedBackground)))
                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.orange.opacity(0.5), lineWidth: 1))
 
-                Button("停止后台读屏与语音播报", role: .destructive) {
+                Button("停止实时读屏与悬浮窗", role: .destructive) {
                     model.stopReplayKitMode()
                 }
                 .font(.subheadline)
@@ -239,7 +239,7 @@ struct ReplayKitSectionView: View {
                 Button {
                     model.startReplayKitMode()
                 } label: {
-                    Label("开启后台语音读屏助手", systemImage: "ear.and.waveform")
+                    Label("一键开启实时读屏（悬浮窗报招）", systemImage: "rectangle.on.rectangle.angled")
                         .font(.subheadline.weight(.semibold))
                         .frame(maxWidth: .infinity)
                 }
@@ -247,7 +247,7 @@ struct ReplayKitSectionView: View {
                 .tint(.orange)
             }
 
-            Text("用法：开启后点上方系统小圆钮 → 选「象棋AI读屏」开始直播 → 直接切去象棋 App。顶部出现直播胶囊后，助手会在后台算棋并念出正招。第一次使用：开着广播切回助手 →「棋盘校准」点「抓取当前屏幕帧」对齐青点 → 到「校对/训练」修正错字训练皮肤。")
+            Text("用法：点击后悬浮窗立即出现，系统直播面板自动弹出 → 选「象棋AI读屏」→ 点「开始直播」→ 直接切去象棋 App 下棋，悬浮窗实时显示正招。悬浮窗可双指捏合缩放、拖到棋盘外。第一次使用：开播后切回助手 →「棋盘校准」点「抓取当前屏幕帧」对齐青点 → 到「校对/训练」修正错字训练皮肤。")
                 .font(.caption2)
                 .foregroundColor(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
