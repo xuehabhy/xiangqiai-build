@@ -25,6 +25,7 @@
 		7DACB580BB89A29C334DD38C /* BoardRecognizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55B16DBB18311DE134BC8CAE; };
 		80443C4C81D67B7EDC8C2FB0 /* pikafish.nnue in Resources */ = {isa = PBXBuildFile; fileRef = 205A40EC73B60ED3B0D469BC; };
 		889168982AAA4C3179D13DA4 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5AC143953095EE17179DCD4; };
+		8C366F9AE956E9989DA9E915 /* SelfTestData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 85E704C63556E3B31FA5F89F; };
 		9AB0FE9109DE57CEDD8225DD /* PiPCardRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05C809CE049E2040862DDD67; };
 		AA24D818A1AFF8FE72044996 /* AnalysisCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8ABA4A9D6DACBAD90C2FB66; };
 		C0A96DBCB04359EFDF56E2C1 /* XiangqiBroadcast.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = A6E84F518FE9C27889FF3B68 /* XiangqiBroadcast.appex */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
@@ -83,6 +84,7 @@
 		55B16DBB18311DE134BC8CAE /* BoardRecognizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BoardRecognizer.swift"; sourceTree = "<group>"; };
 		6F6409ACC73CF53C19FD8A05 /* BoardCalibration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BoardCalibration.swift"; sourceTree = "<group>"; };
 		7FF2F4F13F27C26854D69D37 /* EngineController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "EngineController.swift"; sourceTree = "<group>"; };
+		85E704C63556E3B31FA5F89F /* SelfTestData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SelfTestData.swift"; sourceTree = "<group>"; };
 		89F065E61DDB09F1C9852C6A /* AppViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppViewModel.swift"; sourceTree = "<group>"; };
 		9472243E646B79934ACB9C8C /* BoardStateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BoardStateTests.swift"; sourceTree = "<group>"; };
 		9F18E34E1055E66F752F2E98 /* ScreenCaptureManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ScreenCaptureManager.swift"; sourceTree = "<group>"; };
@@ -137,6 +139,7 @@
 				55B16DBB18311DE134BC8CAE /* BoardRecognizer.swift */,
 				DDAAF9143EAE1C08DF38A8FC /* BuiltInPieceTemplates.swift */,
 				48822AFD0B7C60ACB29FB70D /* PieceTemplateStore.swift */,
+				85E704C63556E3B31FA5F89F /* SelfTestData.swift */,
 			);
 			path = Recognition;
 			sourceTree = "<group>";
@@ -426,6 +429,7 @@
 				7DACB580BB89A29C334DD38C /* BoardRecognizer.swift in Sources */,
 				41860FAF34F5D3C46E130FA9 /* BuiltInPieceTemplates.swift in Sources */,
 				EB275CD4DC3FCAE44E261FB6 /* PieceTemplateStore.swift in Sources */,
+				8C366F9AE956E9989DA9E915 /* SelfTestData.swift in Sources */,
 				0251F81FE926D1331406A558 /* AppViewModel.swift in Sources */,
 				3D3FA6AA31AAF7598BEA0579 /* RecognitionWorker.swift in Sources */,
 				AA24D818A1AFF8FE72044996 /* AnalysisCardView.swift in Sources */,

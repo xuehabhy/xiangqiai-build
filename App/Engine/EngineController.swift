@@ -14,6 +14,8 @@ final class EngineController: ObservableObject {
     private var bridge: PikafishBridge?
     private var generation: Int = 0
     private var analysisBoard: BoardState = .start()
+    private var watchdogItem: DispatchWorkItem?
+    private var pendingOnBest: ((CandidateLine?) -> Void)?
 
     func prepareEngine(threads: Int = 2, hashMB: Int = 128) {
         guard bridge == nil else { return }
@@ -47,27 +49,65 @@ final class EngineController: ObservableObject {
                  onBest: ((CandidateLine?) -> Void)? = nil) {
         prepareEngine()
         guard let bridge else {
+            isThinking = false
+            scoreText = "-"
             onBest?(nil)
             return
+        }
+
+        watchdogItem?.cancel()
+        pendingOnBest?(nil)
+        pendingOnBest = nil
+        if isThinking {
+            // Stop the previous search so the serial engine queue is not blocked.
+            bridge.cancel()
         }
 
         generation += 1
         let gen = generation
         analysisBoard = board
         isThinking = true
+        scoreText = "计算中…"
         engineStatus = "皮卡鱼思考中…（\(movetimeMs)ms，MultiPV \(multiPV)）"
+        pendingOnBest = onBest
+
+        // Watchdog: never allow isThinking to stay stuck on screen indefinitely.
+        let timeoutSec = Double(movetimeMs) / 1000.0 + 5.0
+        let work = DispatchWorkItem { [weak self] in
+            Task { @MainActor [weak self] in
+                guard let self, self.generation == gen, self.isThinking else { return }
+                self.isThinking = false
+                self.scoreText = "超时"
+                self.engineStatus = "分析超时已自动复位，等待重新计算"
+                self.bridge?.cancel()
+                let cb = self.pendingOnBest
+                self.pendingOnBest = nil
+                cb?(nil)
+            }
+        }
+        watchdogItem = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + timeoutSec, execute: work)
 
         bridge.analyzeFEN(board.fen(side: side),
                          movetimeMs: movetimeMs,
                          multiPV: multiPV,
                          generation: gen) { [weak self] rawCandidates, bestMove, returnedGen, errorMessage in
             Task { @MainActor in
-                guard let self, returnedGen == self.generation else { return }
+                guard let self else { return }
+                guard returnedGen == self.generation else {
+                    // A stale search finished; never leave current state stuck if nothing newer is running.
+                    return
+                }
+                self.watchdogItem?.cancel()
+                self.watchdogItem = nil
                 self.isThinking = false
+                let cb = self.pendingOnBest
+                self.pendingOnBest = nil
 
                 if let errorMessage, !errorMessage.isEmpty {
+                    self.scoreText = "无效局面"
                     self.engineStatus = "局面分析失败：\(errorMessage)"
-                    onBest?(nil)
+                    cb?(nil)
                     return
                 }
 
@@ -90,28 +130,36 @@ final class EngineController: ObservableObject {
                 let resolvedBest = bestMove.isEmpty ? (lines.first?.uciMove ?? "") : bestMove
                 self.candidates = lines
                 self.bestUci = resolvedBest
-                self.bestNotation = boardSnapshot.notation(forUci: resolvedBest)
+                self.bestNotation = resolvedBest.isEmpty ? "无可用招" : boardSnapshot.notation(forUci: resolvedBest)
                 if let top = lines.first(where: { $0.uciMove == resolvedBest }) ?? lines.first {
                     self.bestPvText = top.pv
                     self.scoreText = top.scoreText
                     self.engineStatus = "深度 \(top.depth) · 最佳走法 \(resolvedBest)"
-                    onBest?(CandidateLine(uciMove: resolvedBest,
-                                          notation: self.bestNotation,
-                                          scoreText: self.scoreText,
-                                          depth: top.depth,
-                                          pv: top.pv))
+                    cb?(CandidateLine(uciMove: resolvedBest,
+                                      notation: self.bestNotation,
+                                      scoreText: self.scoreText,
+                                      depth: top.depth,
+                                      pv: top.pv))
                 } else {
                     self.bestPvText = ""
                     self.scoreText = "-"
                     self.engineStatus = "没有可用走法（可能绝杀/困毙）"
-                    onBest?(nil)
+                    cb?(nil)
                 }
             }
         }
     }
 
+    func reportIdleStatus(_ text: String) {
+        isThinking = false
+        engineStatus = text
+    }
+
     func cancel() {
         generation += 1
+        watchdogItem?.cancel()
+        watchdogItem = nil
+        pendingOnBest = nil
         bridge?.cancel()
         isThinking = false
     }

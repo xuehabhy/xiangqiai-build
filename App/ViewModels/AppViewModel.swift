@@ -59,6 +59,11 @@ final class AppViewModel: ObservableObject {
     private var stableCount = 0
     private var lastConfirmedPlacement = ""
     private var lastAnalyzedPlacement = ""
+    private var lastAnalysisStart = Date.distantPast
+    private var lastMeanScore: Double = 0
+    private var lastImageSizeText = ""
+    private var lastUsedCalText = ""
+    private var lastSelfTestText = ""
     private var lastAutoLearnedCalibrationKey = ""
     private var cancellables = Set<AnyCancellable>()
     private var screenCaptureObject: AnyObject?
@@ -284,6 +289,13 @@ final class AppViewModel: ObservableObject {
         latestFeatures = result.featuresByLogicalIndex
         board = result.board
         uncertainIndices = result.uncertainIndices
+        lastMeanScore = result.meanScore
+        lastImageSizeText = result.imageSizeText
+        lastSelfTestText = result.selfTestText
+        if let uc = result.usedCalibration {
+            lastUsedCalText = String(format: "%.3f,%.3f,%.3f,%.3f,%d",
+                                     uc.minX, uc.maxX, uc.minY, uc.maxY, uc.blackAtBottom ? 1 : 0)
+        }
         recognitionInfo = "模板命中 \(result.templateHits) · OCR \(result.ocrAttempts) · 待确认 \(uncertainIndices.count)"
         refreshPiPIfNeeded()
 
@@ -310,12 +322,12 @@ final class AppViewModel: ObservableObject {
         }
 
         // Always let Pikafish analyze a stabilized board. A few uncertain glyphs must never
-        // block suggestions for an entire JJ game.
+        // block suggestions, and must never cause restart storms either.
         statusMessage = uncertainIndices.isEmpty
             ? "局面已识别（\(sideToMove.label)行棋），正在分析正招…"
             : "局面已识别（\(uncertainIndices.count) 子低置信，按当前识别分析）"
         if autoAnalyze && newPlacement != lastAnalyzedPlacement {
-            runAnalysis()
+            scheduleAutoAnalysis(newPlacement: newPlacement)
         }
     }
 
@@ -423,13 +435,38 @@ final class AppViewModel: ObservableObject {
 
     // MARK: - Analysis & output
 
+    private func scheduleAutoAnalysis(newPlacement: String) {
+        guard newPlacement != lastAnalyzedPlacement else { return }
+        if engine.isThinking {
+            // Do not interrupt a running search; its completion callback will re-check the board.
+            return
+        }
+        let elapsed = Date().timeIntervalSince(lastAnalysisStart)
+        if elapsed < 1.6 {
+            // Retry on a later recognition tick once cooldown elapses.
+            let delay = 1.65 - elapsed
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                guard let self, self.autoAnalyze else { return }
+                let cur = self.board.placementFEN()
+                if cur != self.lastAnalyzedPlacement && !self.engine.isThinking {
+                    self.runAnalysis()
+                }
+            }
+            return
+        }
+        runAnalysis()
+    }
+
     func runAnalysis() {
         let warnings = board.validationWarnings()
         if !warnings.isEmpty {
-            statusMessage = "请先校对棋盘：" + warnings.joined(separator: "、")
+            engine.reportIdleStatus("校验异常：\(warnings.joined(separator: "、"))")
+            statusMessage = "棋盘校验未通过：" + warnings.joined(separator: "、") + "（暂停送引擎，避免无效计算）"
+            refreshPiPIfNeeded()
             return
         }
         lastAnalyzedPlacement = board.placementFEN()
+        lastAnalysisStart = Date()
         speaker.requestPermissionsIfNeeded()
         let side = sideToMove
         let ms = Int(movetimeMs)
@@ -447,6 +484,13 @@ final class AppViewModel: ObservableObject {
                 )
             }
             self.refreshPiPIfNeeded()
+            // If board changed while the engine was thinking, schedule one follow-up analysis.
+            if self.autoAnalyze, self.board.placementFEN() != self.lastAnalyzedPlacement {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
+                    guard let self, self.autoAnalyze else { return }
+                    self.scheduleAutoAnalysis(newPlacement: self.board.placementFEN())
+                }
+            }
         }
         refreshPiPIfNeeded()
     }
@@ -468,17 +512,21 @@ final class AppViewModel: ObservableObject {
 
     private func renderPiPImage() -> UIImage {
         let idleHint: String
-        if engine.bestUci.isEmpty && !engine.isThinking && engine.engineStatus.contains("失败") {
+        if !engine.isThinking && (engine.engineStatus.contains("失败") || engine.engineStatus.contains("超时") || engine.engineStatus.contains("校验异常")) {
             idleHint = engine.engineStatus
         } else {
-            idleHint = recognitionInfo.isEmpty ? "等待屏幕画面接入…" : "识别中：\(recognitionInfo)"
+            idleHint = "得分 \(String(format: "%.2f", lastMeanScore)) · 待确认 \(uncertainIndices.count)"
         }
         let headText = engine.bestNotation.isEmpty ? (engine.isThinking ? "计算中…" : "等待支招") : engine.bestNotation
+        let diag1 = lastSelfTestText.isEmpty ? "自检运行中…" : lastSelfTestText
+        let diag2 = "帧 \(lastImageSizeText) 网格 \(lastUsedCalText)"
         return PiPCardRenderer.image(
             bestNotation: headText,
             scoreText: engine.scoreText,
             depthText: engine.isThinking ? "引擎计算中" : (engine.candidates.first.map { "深度 \($0.depth)" } ?? ""),
             subLine: engine.bestUci.isEmpty ? idleHint : "\(engine.bestUci) · 副招 \(engine.candidates.dropFirst().prefix(2).map(\.notation).joined(separator: " / "))",
+            diagLine1: diag1,
+            diagLine2: diag2,
             board: board,
             segment: bestSegment,
             blackAtBottom: calibration.blackAtBottom

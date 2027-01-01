@@ -9,6 +9,10 @@ struct RecognitionResult {
     var templateHits: Int
     var ocrAttempts: Int
     var autoCalibration: BoardCalibration? = nil
+    var usedCalibration: BoardCalibration? = nil
+    var imageSizeText: String = ""
+    var meanScore: Double = 0
+    var selfTestText: String = ""
 
     var confidenceHint: Double {
         let occupied = board.squares.compactMap { $0 }.count
@@ -27,6 +31,11 @@ final class BoardRecognizer {
         "K": 1, "R": 2, "N": 2, "B": 2, "A": 2, "C": 2, "P": 5
     ]
     private static let variantSides: [Double] = [38.0, 42.0, 46.0]
+    private var pipelineLock = NSLock()
+    private var didRunPipelineSelfTest = false
+    private var activeFlipY = true
+    private var activeFillRatio: CGFloat = 0.92
+    private var selfTestSummary = "自检未跑"
 
     private struct GlyphSample {
         let variants: [[Float]]
@@ -86,6 +95,150 @@ final class BoardRecognizer {
     }
 
     func recognize(image: CGImage, calibration: BoardCalibration) -> RecognitionResult {
+        ensurePipelineSelfTest()
+        let initial = recognizeSingle(image: image, calibration: calibration,
+                                      flipY: activeFlipY, fillRatio: activeFillRatio)
+        var bestResult = initial
+        var bestCal = calibration
+        var bestObjective = initial.meanScore - 0.015 * Double(initial.uncertainIndices.count)
+
+        // If glyph confidence is low, automatically search a small neighborhood of grid
+        // positions/scales to maximize glyph-template agreement (self-alignment).
+        if initial.board.squares.compactMap({ $0 }).count >= 16 && bestObjective < 0.74 {
+            let dxNorm = (calibration.maxX - calibration.minX) / 8.0
+            let dyNorm = (calibration.maxY - calibration.minY) / 9.0
+            var candidates: [(Double, Double, Double)] = [
+                (0.12, 0, 1.0), (-0.12, 0, 1.0), (0, 0.12, 1.0), (0, -0.12, 1.0),
+                (0.12, 0.12, 1.0), (0.12, -0.12, 1.0), (-0.12, 0.12, 1.0), (-0.12, -0.12, 1.0),
+                (0, 0, 0.975), (0, 0, 1.025), (0.25, 0, 1.0), (-0.25, 0, 1.0), (0, 0.25, 1.0), (0, -0.25, 1.0)
+            ]
+            // Keep search bounded.
+            if candidates.count > 14 { candidates.removeLast(candidates.count - 14) }
+            for (dx, dy, scale) in candidates {
+                var c = calibration
+                let cx = (calibration.minX + calibration.maxX) / 2.0
+                let cy = (calibration.minY + calibration.maxY) / 2.0
+                let halfW = (calibration.maxX - calibration.minX) * 0.5 * scale
+                let halfH = (calibration.maxY - calibration.minY) * 0.5 * scale
+                c.minX = cx - halfW + dx * dxNorm
+                c.maxX = cx + halfW + dx * dxNorm
+                c.minY = cy - halfH + dy * dyNorm
+                c.maxY = cy + halfH + dy * dyNorm
+                let res = recognizeSingle(image: image, calibration: c,
+                                          flipY: activeFlipY, fillRatio: activeFillRatio)
+                let occCount = res.board.squares.compactMap { $0 }.count
+                var obj = res.meanScore - 0.015 * Double(res.uncertainIndices.count)
+                // Prefer explanations with a plausible piece count (16...40).
+                if occCount < 12 || occCount > 40 { obj -= 0.2 }
+                if obj > bestObjective {
+                    bestObjective = obj
+                    bestResult = res
+                    bestCal = c
+                }
+            }
+        }
+
+        bestResult.usedCalibration = bestCal
+        bestResult.imageSizeText = "\(image.width)x\(image.height)"
+        bestResult.selfTestText = selfTestSummary
+        return bestResult
+    }
+
+    private func ensurePipelineSelfTest() {
+        pipelineLock.lock()
+        defer { pipelineLock.unlock() }
+        guard !didRunPipelineSelfTest else { return }
+        didRunPipelineSelfTest = true
+
+        guard let cg = SelfTestData.makeCGImage() else {
+            selfTestSummary = "自检图缺失"
+            return
+        }
+        let refs = SelfTestData.pieces
+        guard !refs.isEmpty else {
+            selfTestSummary = "自检参考为空"
+            return
+        }
+        let cal = SelfTestData.calibration
+        let size = CGSize(width: cg.width, height: cg.height)
+        let modes: [(Bool, CGFloat)] = [
+            (true, 0.92), (false, 0.92), (true, 0.86), (false, 0.86),
+            (true, 0.98), (false, 0.98), (true, 0.78), (false, 0.78)
+        ]
+
+        var bestCorrect = -1
+        var bestCos = -1.0
+        var bestFlip = true
+        var bestFill: CGFloat = 0.92
+        var bestTotal = refs.count
+
+        for (flip, fill) in modes {
+            var cosSum = 0.0
+            var counted = 0
+            // Precompute per-square scores and vectors by visual row/col for this mode.
+            var vecByRC: [Int: [Float]] = [:]
+            var scoreByRC: [Int: [String: Float]] = [:]
+            var redByRC: [Int: Bool] = [:]
+
+            for ref in refs {
+                let rcKey = ref.row * 9 + ref.col
+                let rect = cal.patchRect(col: ref.col, row: ref.row, in: size, fillRatio: fill)
+                let bounds = CGRect(x: 0, y: 0, width: cg.width, height: cg.height)
+                guard bounds.contains(rect), let patch = cg.cropping(to: rect),
+                      let rgba = renderRGBA(patch, size: 64, flipY: flip) else { continue }
+                guard let (occ, isRed) = occupancyAndColor(rgba), occ else { continue }
+                let mask = glyphMask(rgba, isRed: isRed)
+                guard let variants = glyphVariants(from: mask), variants.count == 3 else { continue }
+                vecByRC[rcKey] = variants[1]
+                scoreByRC[rcKey] = scoreKinds(variants: variants, isRed: isRed)
+                redByRC[rcKey] = isRed
+            }
+
+            // Piece-count constrained assignment per color in reference order.
+            var predicted: [Int: String] = [:]
+            for isRedGroup in [true, false] {
+                let groupRefs = refs.filter { $0.isRed == isRedGroup }
+                let list = groupRefs.compactMap { scoreByRC[$0.row * 9 + $0.col] }
+                guard list.count == groupRefs.count else { continue }
+                let assigned = Self.applyPieceCountConstraints(list)
+                for i in 0..<groupRefs.count {
+                    let kd = assigned[i]
+                    predicted[groupRefs[i].row * 9 + groupRefs[i].col] = isRedGroup ? kd : kd.lowercased()
+                }
+            }
+
+            for ref in refs {
+                let key = ref.row * 9 + ref.col
+                if let v = vecByRC[key] {
+                    var dot: Double = 0
+                    for j in 0..<1024 { dot += Double(v[j]) * Double(ref.refVec[j]) }
+                    cosSum += dot
+                    counted += 1
+                }
+            }
+            var correct = 0
+            for ref in refs where predicted[ref.row * 9 + ref.col] == ref.code {
+                correct += 1
+            }
+            let meanCos = counted > 0 ? cosSum / Double(counted) : 0
+            bestTotal = refs.count
+            if correct > bestCorrect || (correct == bestCorrect && meanCos > bestCos) {
+                bestCorrect = correct
+                bestCos = meanCos
+                bestFlip = flip
+                bestFill = fill
+            }
+        }
+
+        activeFlipY = bestFlip
+        activeFillRatio = bestFill
+        let cosText = String(format: "%.2f", bestCos)
+        let fillText = String(format: "%.2f", Double(bestFill))
+        selfTestSummary = "自检\(bestCorrect)/\(bestTotal)·余弦\(cosText)·\(bestFlip ? "F" : "N")\(fillText)" 
+    }
+
+    private func recognizeSingle(image: CGImage, calibration: BoardCalibration,
+                                 flipY: Bool, fillRatio: CGFloat) -> RecognitionResult {
         let imageSize = CGSize(width: image.width, height: image.height)
         var pending: [PendingPiece] = []
 
@@ -95,12 +248,12 @@ final class BoardRecognizer {
                     col: visualCol, row: visualRow, blackAtBottom: calibration.blackAtBottom
                 )
                 let logicalIndex = logical.rank * 9 + logical.file
-                let rect = calibration.patchRect(col: visualCol, row: visualRow, in: imageSize)
+                let rect = calibration.patchRect(col: visualCol, row: visualRow, in: imageSize, fillRatio: fillRatio)
                 let imageBounds = CGRect(x: 0, y: 0, width: image.width, height: image.height)
                 guard rect.width >= 8, rect.height >= 8,
                       imageBounds.contains(rect),
                       let patch = image.cropping(to: rect),
-                      let rgba = renderRGBA(patch, size: 64) else { continue }
+                      let rgba = renderRGBA(patch, size: 64, flipY: flipY) else { continue }
 
                 guard let (occupied, isRed) = occupancyAndColor(rgba), occupied else { continue }
                 let mask = glyphMask(rgba, isRed: isRed)
@@ -122,8 +275,8 @@ final class BoardRecognizer {
         var featuresByIndex: [Int: [Float]] = [:]
         var templateHits = 0
         var ocrAttempts = 0
+        var scoreSum = 0.0
 
-        // Group by piece color so piece-count limits are enforced per side.
         for isRedGroup in [true, false] {
             let groupIdx = pending.indices.filter { pending[$0].isRed == isRedGroup }
             guard !groupIdx.isEmpty else { continue }
@@ -134,9 +287,9 @@ final class BoardRecognizer {
                 let item = pending[pIndex]
                 var assignedKind = assignedKinds[pos]
                 let assignedScore = item.scores[assignedKind] ?? 0
+                scoreSum += Double(assignedScore)
 
                 if item.variants == nil || item.scores.isEmpty {
-                    // Very faint glyph fallback: try Vision OCR once before placing a placeholder.
                     if ocrAttempts < maxOCRPerFrame {
                         ocrAttempts += 1
                         if let kind = recognizeKindWithOCR(item.rgba) {
@@ -158,18 +311,21 @@ final class BoardRecognizer {
             }
         }
 
+        let pieceCount = pending.count
+        let meanScore = pieceCount > 0 ? scoreSum / Double(pieceCount) : 0
         return RecognitionResult(
             board: board,
             uncertainIndices: uncertain,
             featuresByLogicalIndex: featuresByIndex,
             templateHits: templateHits,
-            ocrAttempts: ocrAttempts
+            ocrAttempts: ocrAttempts,
+            meanScore: meanScore
         )
     }
 
     // MARK: - Pixel occupancy, color and glyph feature
 
-    private func renderRGBA(_ image: CGImage, size: Int) -> [UInt8]? {
+    private func renderRGBA(_ image: CGImage, size: Int, flipY: Bool = true) -> [UInt8]? {
         var pixels = [UInt8](repeating: 0, count: size * size * 4)
         guard let ctx = CGContext(
             data: &pixels, width: size, height: size, bitsPerComponent: 8,
@@ -177,9 +333,10 @@ final class BoardRecognizer {
             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
         ) else { return nil }
         ctx.interpolationQuality = .high
-        // CTM flip puts row 0 in memory at the visual top of the piece.
-        ctx.translateBy(x: 0, y: CGFloat(size))
-        ctx.scaleBy(x: 1, y: -1)
+        if flipY {
+            ctx.translateBy(x: 0, y: CGFloat(size))
+            ctx.scaleBy(x: 1, y: -1)
+        }
         ctx.draw(image, in: CGRect(x: 0, y: 0, width: size, height: size))
         return pixels
     }

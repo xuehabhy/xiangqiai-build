@@ -80,12 +80,22 @@ std::string toSTDString(NSString *s) {
     std::string fenStr = toSTDString(fen);
 
     dispatch_async(_queue, ^{
-        if (_latestGeneration.load() != gen) return;  // superseded while queued
+        if (_latestGeneration.load() != gen) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                handler(@[], @"", static_cast<NSInteger>(gen), nil);
+            });
+            return;
+        }
         std::atomic<unsigned long long>* latestGen = &_latestGeneration;
         _core->analyze(fenStr, static_cast<int>(movetimeMs), static_cast<int>(multiPV), gen,
                        [latestGen, gen, handler](const XiangqiEngine::AnalysisResult& r) {
             // Called on our serial analysis queue, never on the search thread.
-            if (r.generation != latestGen->load()) return;
+            if (r.generation != latestGen->load()) {
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    handler(@[], @"", static_cast<NSInteger>(gen), nil);
+                });
+                return;
+            }
 
             NSMutableArray<PKCandidate *> *items = [NSMutableArray array];
             NSString *bm = toNSString(r.bestMove);
