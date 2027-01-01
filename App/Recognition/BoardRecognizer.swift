@@ -21,10 +21,28 @@ struct RecognitionResult {
 final class BoardRecognizer {
     let templateStore = PieceTemplateStore()
 
-    private let dimension = 20 // 20x20 cells x 2 ink channels = 800 features
-    private let templateThreshold: Float = 0.74
-    private let confidentTemplateThreshold: Float = 0.84
-    private let maxOCRPerFrame = 36
+    private let maxOCRPerFrame = 6
+    private static let kinds = ["K", "R", "N", "B", "A", "C", "P"]
+    private static let caps: [String: Int] = [
+        "K": 1, "R": 2, "N": 2, "B": 2, "A": 2, "C": 2, "P": 5
+    ]
+    private static let variantSides: [Double] = [38.0, 42.0, 46.0]
+
+    private struct GlyphSample {
+        let variants: [[Float]]
+    }
+
+    private lazy var builtInGrouped: [String: [GlyphSample]] = {
+        var grouped: [String: [GlyphSample]] = [:]
+        for entry in BuiltInPieceTemplates.entries {
+            guard let first = entry.code.first else { continue }
+            let isRed = first.isUppercase
+            let kind = String(first).uppercased()
+            let key = (isRed ? "R_" : "B_") + kind
+            grouped[key, default: []].append(GlyphSample(variants: entry.variants))
+        }
+        return grouped
+    }()
 
     // MARK: - Frame fingerprint (cheap change detector)
 
@@ -56,13 +74,20 @@ final class BoardRecognizer {
 
     // MARK: - Full board recognition
 
+    private struct PendingPiece {
+        let file: Int
+        let rank: Int
+        let logicalIndex: Int
+        let isRed: Bool
+        let rgba: [UInt8]
+        let variants: [[Float]]?
+        let scores: [String: Float]
+        let feature: [Float]
+    }
+
     func recognize(image: CGImage, calibration: BoardCalibration) -> RecognitionResult {
         let imageSize = CGSize(width: image.width, height: image.height)
-        var board = BoardState()
-        var uncertain = Set<Int>()
-        var featuresByIndex: [Int: [Float]] = [:]
-        var templateHits = 0
-        var ocrAttempts = 0
+        var pending: [PendingPiece] = []
 
         for visualRow in 0..<10 {
             for visualCol in 0..<9 {
@@ -77,49 +102,59 @@ final class BoardRecognizer {
                       let patch = image.cropping(to: rect),
                       let rgba = renderRGBA(patch, size: 64) else { continue }
 
-                let analysis = analyzePixels(rgba)
-                guard analysis.occupied else { continue }
+                guard let (occupied, isRed) = occupancyAndColor(rgba), occupied else { continue }
+                let mask = glyphMask(rgba, isRed: isRed)
+                let variants = glyphVariants(from: mask)
+                var scores: [String: Float] = [:]
+                if let variants {
+                    scores = scoreKinds(variants: variants, isRed: isRed)
+                }
+                let flat = variants?.flatMap { $0 } ?? []
+                pending.append(PendingPiece(
+                    file: logical.file, rank: logical.rank, logicalIndex: logicalIndex,
+                    isRed: isRed, rgba: rgba, variants: variants, scores: scores, feature: flat
+                ))
+            }
+        }
 
-                featuresByIndex[logicalIndex] = analysis.feature
+        var board = BoardState()
+        var uncertain = Set<Int>()
+        var featuresByIndex: [Int: [Float]] = [:]
+        var templateHits = 0
+        var ocrAttempts = 0
 
-                // Confident learned template first (fast, exact for the learned skin).
-                var templateCode: String?
-                var fallbackCode: String?
-                if let hit = templateStore.match(feature: analysis.feature, isRed: analysis.isRed),
-                   let code = Self.mapKindAndColor(kind: String(hit.code.uppercased().prefix(1)), isRed: analysis.isRed) {
-                    if hit.score >= confidentTemplateThreshold {
-                        templateCode = code
-                    } else if hit.score >= templateThreshold {
-                        fallbackCode = code
+        // Group by piece color so piece-count limits are enforced per side.
+        for isRedGroup in [true, false] {
+            let groupIdx = pending.indices.filter { pending[$0].isRed == isRedGroup }
+            guard !groupIdx.isEmpty else { continue }
+            let scoreList = groupIdx.map { pending[$0].scores }
+            let assignedKinds = Self.applyPieceCountConstraints(scoreList)
+
+            for (pos, pIndex) in groupIdx.enumerated() {
+                let item = pending[pIndex]
+                var assignedKind = assignedKinds[pos]
+                let assignedScore = item.scores[assignedKind] ?? 0
+
+                if item.variants == nil || item.scores.isEmpty {
+                    // Very faint glyph fallback: try Vision OCR once before placing a placeholder.
+                    if ocrAttempts < maxOCRPerFrame {
+                        ocrAttempts += 1
+                        if let kind = recognizeKindWithOCR(item.rgba) {
+                            assignedKind = kind
+                        }
                     }
                 }
-                if let code = templateCode {
-                    board[logical.file, logical.rank] = code
-                    templateHits += 1
-                    continue
-                }
 
-                // JJ象棋 uses calligraphic glyphs whose ink blobs are too similar for generic
-                // templates, so Vision OCR takes priority until the skin's own templates are learned.
-                var kind: String?
-                if ocrAttempts < maxOCRPerFrame {
-                    ocrAttempts += 1
-                    kind = recognizeKindWithOCR(rgba)
-                }
-                if let kind,
-                   let code = Self.mapKindAndColor(kind: kind, isRed: analysis.isRed) {
-                    board[logical.file, logical.rank] = code
-                    continue
-                }
-                if let fallbackCode {
-                    board[logical.file, logical.rank] = fallbackCode
-                    templateHits += 1
-                    continue
-                }
+                let code = isRedGroup ? assignedKind : assignedKind.lowercased()
+                board[item.file, item.rank] = code
+                featuresByIndex[item.logicalIndex] = item.feature
 
-                // Keep a visible placeholder, but flag it so auto-play never silently trusts it.
-                board[logical.file, logical.rank] = analysis.isRed ? "P" : "p"
-                uncertain.insert(logicalIndex)
+                if assignedScore >= 0.25 && !item.scores.isEmpty {
+                    templateHits += 1
+                }
+                if item.variants == nil || item.scores.isEmpty || assignedScore < 0.20 {
+                    uncertain.insert(item.logicalIndex)
+                }
             }
         }
 
@@ -132,14 +167,7 @@ final class BoardRecognizer {
         )
     }
 
-    // MARK: - Pixel ink analysis
-
-    private struct PatchAnalysis {
-        let occupied: Bool
-        let isRed: Bool
-        let feature: [Float]
-        let discRedness: Float   // average R-G of warm disc pixels, for skins with faint glyphs
-    }
+    // MARK: - Pixel occupancy, color and glyph feature
 
     private func renderRGBA(_ image: CGImage, size: Int) -> [UInt8]? {
         var pixels = [UInt8](repeating: 0, count: size * size * 4)
@@ -149,18 +177,15 @@ final class BoardRecognizer {
             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
         ) else { return nil }
         ctx.interpolationQuality = .high
-        // Flip CTM so row 0 in memory corresponds to the visual top of the piece.
+        // CTM flip puts row 0 in memory at the visual top of the piece.
         ctx.translateBy(x: 0, y: CGFloat(size))
         ctx.scaleBy(x: 1, y: -1)
         ctx.draw(image, in: CGRect(x: 0, y: 0, width: size, height: size))
         return pixels
     }
 
-    private func analyzePixels(_ rgba: [UInt8]) -> PatchAnalysis {
-        let n = dimension
-        var redGrid = [Float](repeating: 0, count: n * n)
-        var darkGrid = [Float](repeating: 0, count: n * n)
-        var sampleCounts = [Float](repeating: 0, count: n * n)
+    private func occupancyAndColor(_ rgba: [UInt8]) -> (Bool, Bool)? {
+        guard rgba.count >= 64 * 64 * 4 else { return nil }
         var quadrantInk = [Int](repeating: 0, count: 4)
         var redTotal = 0, darkTotal = 0
         var warmInner = 0, innerCount = 0, warmRing = 0, ringCount = 0, rednessSum = 0
@@ -170,7 +195,6 @@ final class BoardRecognizer {
                 let dx = x - 32, dy = y - 32
                 let dist2 = dx * dx + dy * dy
                 if dist2 > 30 * 30 { continue }
-                // Exclude grid crosshair bands passing through intersection centers.
                 if abs(dx) <= 3 || abs(dy) <= 3 { continue }
 
                 let offset = (y * 64 + x) * 4
@@ -192,17 +216,10 @@ final class BoardRecognizer {
                     if isWarmDisc { warmRing += 1 }
                 }
 
-                let gx = min(n - 1, x * n / 64)
-                let gy = min(n - 1, y * n / 64)
-                let cell = gy * n + gx
-                sampleCounts[cell] += 1
-
                 if isVividRed {
-                    redGrid[cell] += 1
                     redTotal += 1
                     quadrantInk[(y < 32 ? 0 : 2) + (x < 32 ? 0 : 1)] += 1
                 } else if isDarkInk {
-                    darkGrid[cell] += 1
                     darkTotal += 1
                     quadrantInk[(y < 32 ? 0 : 2) + (x < 32 ? 0 : 1)] += 1
                 }
@@ -212,38 +229,242 @@ final class BoardRecognizer {
         let innerRatio = Float(warmInner) / Float(max(1, innerCount))
         let ringRatio = Float(warmRing) / Float(max(1, ringCount))
         let discRedness = warmInner > 0 ? Float(rednessSum) / Float(warmInner) : 0
-        // Reject green/wood board texture: real wooden discs have a warm R-G tint,
-        // while empty board squares score near zero or negative.
         let discOccupied = (innerRatio - ringRatio) > 0.10 && innerRatio > 0.35 && discRedness > 18
-
         let quadrantsHit = quadrantInk.filter { $0 >= 12 }.count
         let inkOccupied = quadrantsHit >= 3 && (redTotal + darkTotal) >= 120
         let occupied = inkOccupied || discOccupied
-        // On JJ象棋 wooden discs, red ink contributes warm pixels on black pieces too,
-        // so the ink ratio can flip black pawns/cannons to red. The disc's average R-G
-        // tint separates the two sides cleanly (~70 for red, ~34 for black, ~0 for board).
         let isRed: Bool
         if discRedness > 18 {
             isRed = discRedness > 50
+        } else if (redTotal + darkTotal) >= 60 {
+            isRed = redTotal > Int(Double(darkTotal) * 0.65)
         } else {
-            isRed = (redTotal + darkTotal) >= 60
-                ? redTotal > Int(Double(darkTotal) * 0.65)
-                : false
+            isRed = false
         }
-
-        var feature = [Float](repeating: 0, count: n * n * 2)
-        for i in 0..<(n * n) {
-            let denom = max(sampleCounts[i], 1)
-            feature[i] = redGrid[i] / denom
-            feature[n * n + i] = darkGrid[i] / denom
-        }
-        return PatchAnalysis(occupied: occupied, isRed: isRed, feature: feature, discRedness: discRedness)
+        return (occupied, isRed)
     }
 
-    // MARK: - Vision OCR fallback for unseen pieces
+    private func glyphMask(_ rgba: [UInt8], isRed: Bool) -> [Int] {
+        var src = [Int](repeating: 0, count: 4096)
+        var hist = [Int](repeating: 0, count: 32)
+        for y in 0..<64 {
+            let dy = Double(y) - 31.5
+            for x in 0..<64 {
+                let dx = Double(x) - 31.5
+                let d2 = dx * dx + dy * dy
+                if d2 > 900.0 { continue }
+                let o = (y * 64 + x) * 4
+                let r = Int(rgba[o]), g = Int(rgba[o + 1]), b = Int(rgba[o + 2])
+                let ok: Bool
+                if isRed {
+                    ok = (r - g) >= 60 && r > 95 && g < 155
+                } else {
+                    ok = (299 * r + 587 * g + 114 * b) < 66000 && (r - g) < 35
+                }
+                if ok {
+                    src[y * 64 + x] = 1
+                    let radius = Int(sqrt(d2))
+                    if radius >= 0 && radius < 32 { hist[radius] += 1 }
+                }
+            }
+        }
+
+        var bestRc: Int? = nil
+        var bestV: Double = 0
+        for rc in 21..<29 {
+            let v = Double(hist[rc - 1] + hist[rc] + hist[rc + 1]) / 3.0
+            if v > bestV {
+                bestV = v
+                bestRc = rc
+            }
+        }
+
+        var out = [Int](repeating: 0, count: 4096)
+        for y in 0..<64 {
+            let dy = Double(y) - 31.5
+            for x in 0..<64 {
+                let dx = Double(x) - 31.5
+                let d = sqrt(dx * dx + dy * dy)
+                if d > 26.5 { continue }
+                if let rc = bestRc, abs(d - Double(rc)) <= 2.2 { continue }
+                out[y * 64 + x] = src[y * 64 + x]
+            }
+        }
+        return out
+    }
+
+    private func glyphVariants(from mask: [Int]) -> [[Float]]? {
+        var xs: [Int] = []
+        var ys: [Int] = []
+        xs.reserveCapacity(400)
+        ys.reserveCapacity(400)
+        for i in 0..<4096 where mask[i] != 0 {
+            xs.append(i % 64)
+            ys.append(i / 64)
+        }
+        guard xs.count >= 25 else { return nil }
+        xs.sort()
+        ys.sort()
+        let mx = Double(xs[xs.count / 2])
+        let my = Double(ys[ys.count / 2])
+        let grid = 32
+
+        var result: [[Float]] = []
+        for side in Self.variantSides {
+            let top = my - side / 2.0
+            let left = mx - side / 2.0
+            var acc = [Double](repeating: 0, count: grid * grid)
+            var cnt = [Int](repeating: 0, count: grid * grid)
+
+            let yStart = max(0, Int(floor(top)))
+            let yEnd = min(64, Int(ceil(top + side)))
+            let xStart = max(0, Int(floor(left)))
+            let xEnd = min(64, Int(ceil(left + side)))
+            guard yEnd > yStart, xEnd > xStart else { return nil }
+
+            for y in yStart..<yEnd {
+                let gy = min(grid - 1, Int((Double(y) - top) * Double(grid) / side))
+                for x in xStart..<xEnd {
+                    let gx = min(grid - 1, Int((Double(x) - left) * Double(grid) / side))
+                    let k = gy * grid + gx
+                    acc[k] += Double(mask[y * 64 + x])
+                    cnt[k] += 1
+                }
+            }
+            var v = [Float](repeating: 0, count: grid * grid)
+            var sum: Double = 0
+            for i in 0..<(grid * grid) {
+                v[i] = cnt[i] > 0 ? Float(acc[i] / Double(cnt[i])) : 0
+                sum += Double(v[i])
+            }
+            let mean = sum / Double(v.count)
+            var centered = v.map { Float(Double($0) - mean) }
+            var normSq: Double = 0
+            for value in centered { normSq += Double(value * value) }
+            let norm = sqrt(normSq)
+            guard norm > 1e-6 else { return nil }
+            for i in centered.indices { centered[i] = Float(Double(centered[i]) / norm) }
+            result.append(centered)
+        }
+        return result
+    }
+
+    private func scoreKinds(variants: [[Float]], isRed: Bool) -> [String: Float] {
+        guard variants.count == 3 else { return [:] }
+        var scores: [String: Float] = [:]
+        let colorPrefix = isRed ? "R_" : "B_"
+        for kind in Self.kinds {
+            guard let samples = builtInGrouped[colorPrefix + kind], !samples.isEmpty else {
+                scores[kind] = 0
+                continue
+            }
+            var kindSum: Float = 0
+            for vi in 0..<3 {
+                let q = variants[vi]
+                var best1: Float = -2
+                var best2: Float = -2
+                for sample in samples {
+                    let t = sample.variants[vi]
+                    var dot: Float = 0
+                    for j in 0..<1024 { dot += q[j] * t[j] }
+                    if dot > best1 {
+                        best2 = best1
+                        best1 = dot
+                    } else if dot > best2 {
+                        best2 = dot
+                    }
+                }
+                let topAvg: Float
+                if samples.count >= 2 {
+                    topAvg = (best1 + max(best2, -2)) / 2.0
+                } else {
+                    topAvg = best1
+                }
+                kindSum += topAvg
+            }
+            scores[kind] = kindSum / 3.0
+        }
+        return scores
+    }
+
+    // MARK: - Board legality constraints (piece counts per side)
+
+    private static func applyPieceCountConstraints(_ scoreList: [[String: Float]]) -> [String] {
+        let n = scoreList.count
+        if n == 0 { return [] }
+        var assigned = scoreList.map { bestKind(in: $0, allowed: Set(kinds)) }
+
+        for _ in 0..<80 {
+            var count: [String: Int] = [:]
+            for kind in assigned { count[kind, default: 0] += 1 }
+            let kCount = count["K", default: 0]
+
+            if kCount != 1 {
+                if kCount == 0 {
+                    var bestIdx = 0
+                    var bestVal = scoreList[0]["K"] ?? -9
+                    for i in 1..<n {
+                        let val = scoreList[i]["K"] ?? -9
+                        if val > bestVal { bestVal = val; bestIdx = i }
+                    }
+                    assigned[bestIdx] = "K"
+                    continue
+                } else {
+                    let kIndices = (0..<n).filter { assigned[$0] == "K" }
+                    var keep = kIndices[0]
+                    var bestMargin = Float(-1_000_000)
+                    let nonK = Set(kinds.filter { $0 != "K" })
+                    for i in kIndices {
+                        let otherBest = scoreList[i].reduce(Float(-9)) { acc, pair in
+                            nonK.contains(pair.key) ? max(acc, pair.value) : acc
+                        }
+                        let margin = (scoreList[i]["K"] ?? 0) - otherBest
+                        if margin > bestMargin { bestMargin = margin; keep = i }
+                    }
+                    for i in kIndices where i != keep {
+                        let allowed = Set(kinds.filter { $0 != "K" && count[$0, default: 0] < (caps[$0] ?? 1) })
+                        if !allowed.isEmpty {
+                            let alt = bestKind(in: scoreList[i], allowed: allowed)
+                            assigned[i] = alt
+                        }
+                    }
+                    continue
+                }
+            }
+
+            let over = kinds.filter { count[$0, default: 0] > (caps[$0] ?? 99) }
+            if over.isEmpty { break }
+            var bestMove: (loss: Float, index: Int, alt: String)? = nil
+            for kd in over {
+                for i in 0..<n where assigned[i] == kd {
+                    for alt in kinds {
+                        if alt == kd || count[alt, default: 0] >= (caps[alt] ?? 99) { continue }
+                        let loss = (scoreList[i][kd] ?? 0) - (scoreList[i][alt] ?? 0)
+                        if bestMove == nil || loss < bestMove!.loss {
+                            bestMove = (loss, i, alt)
+                        }
+                    }
+                }
+            }
+            guard let move = bestMove else { break }
+            assigned[move.index] = move.alt
+        }
+        return assigned
+    }
+
+    private static func bestKind(in scores: [String: Float], allowed: Set<String>) -> String {
+        var best = kinds[0]
+        var bestVal = Float(-1_000_000)
+        for kd in kinds where allowed.contains(kd) {
+            let v = scores[kd] ?? 0
+            if v > bestVal { bestVal = v; best = kd }
+        }
+        return best
+    }
+
+    // MARK: - Vision OCR fallback for faint pieces
 
     private func recognizeKindWithOCR(_ rgba: [UInt8]) -> String? {
-        // Normalize ink to black-on-white so different skins/fonts OCR better.
         var clean = [UInt8](repeating: 255, count: 64 * 64 * 4)
         for i in 0..<(64 * 64) {
             let r = Int(rgba[i * 4]), g = Int(rgba[i * 4 + 1]), b = Int(rgba[i * 4 + 2])
@@ -255,7 +476,6 @@ final class BoardRecognizer {
         }
         guard let small = makeImage(rgba: clean, size: 64) else { return nil }
 
-        // Upscale with white margin (Vision text detector dislikes border-touching glyphs).
         let canvasSize = 160
         var canvas = [UInt8](repeating: 255, count: canvasSize * canvasSize * 4)
         guard let ctx = CGContext(

@@ -309,13 +309,13 @@ final class AppViewModel: ObservableObject {
             return
         }
 
-        if uncertainIndices.isEmpty {
-            statusMessage = "局面已识别（\(sideToMove.label)行棋），正招箭头已标在棋盘上"
-            if autoAnalyze && newPlacement != lastAnalyzedPlacement {
-                runAnalysis()
-            }
-        } else {
-            statusMessage = "有 \(uncertainIndices.count) 个棋子存疑（棋盘橙色标记）。请到“校对/训练”修正，或手动点立即分析。"
+        // Always let Pikafish analyze a stabilized board. A few uncertain glyphs must never
+        // block suggestions for an entire JJ game.
+        statusMessage = uncertainIndices.isEmpty
+            ? "局面已识别（\(sideToMove.label)行棋），正在分析正招…"
+            : "局面已识别（\(uncertainIndices.count) 子低置信，按当前识别分析）"
+        if autoAnalyze && newPlacement != lastAnalyzedPlacement {
+            runAnalysis()
         }
     }
 
@@ -448,6 +448,7 @@ final class AppViewModel: ObservableObject {
             }
             self.refreshPiPIfNeeded()
         }
+        refreshPiPIfNeeded()
     }
 
     // MARK: - Picture-in-Picture floating card
@@ -466,9 +467,15 @@ final class AppViewModel: ObservableObject {
     }
 
     private func renderPiPImage() -> UIImage {
-        let idleHint = recognitionInfo.isEmpty ? "等待屏幕画面接入…" : "识别中：\(recognitionInfo)"
+        let idleHint: String
+        if engine.bestUci.isEmpty && !engine.isThinking && engine.engineStatus.contains("失败") {
+            idleHint = engine.engineStatus
+        } else {
+            idleHint = recognitionInfo.isEmpty ? "等待屏幕画面接入…" : "识别中：\(recognitionInfo)"
+        }
+        let headText = engine.bestNotation.isEmpty ? (engine.isThinking ? "计算中…" : "等待支招") : engine.bestNotation
         return PiPCardRenderer.image(
-            bestNotation: engine.bestNotation.isEmpty ? "分析中…" : engine.bestNotation,
+            bestNotation: headText,
             scoreText: engine.scoreText,
             depthText: engine.isThinking ? "引擎计算中" : (engine.candidates.first.map { "深度 \($0.depth)" } ?? ""),
             subLine: engine.bestUci.isEmpty ? idleHint : "\(engine.bestUci) · 副招 \(engine.candidates.dropFirst().prefix(2).map(\.notation).joined(separator: " / "))",

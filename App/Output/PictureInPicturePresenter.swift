@@ -202,13 +202,10 @@ final class PictureInPicturePresenter: NSObject, ObservableObject {
         ctx.fill(CGRect(x: 0, y: 0, width: renderWidth, height: renderHeight))
 
         if let cg = image.cgImage {
-            ctx.saveGState()
-            // CGContext origin is bottom-left; flip so the card is upright.
-            ctx.translateBy(x: 0, y: CGFloat(renderHeight))
-            ctx.scaleBy(x: 1, y: -1)
+            // Draw with identity CTM: row 0 in the pixel buffer must be the card's top row.
+            // Adding an extra CTM flip here caused AVSampleBufferDisplayLayer to show it upside down.
             ctx.interpolationQuality = .high
             ctx.draw(cg, in: CGRect(x: 0, y: 0, width: renderWidth, height: renderHeight))
-            ctx.restoreGState()
         } else {
             UIGraphicsPushContext(ctx)
             image.draw(in: CGRect(x: 0, y: 0, width: renderWidth, height: renderHeight))

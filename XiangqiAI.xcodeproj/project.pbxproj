@@ -7,30 +7,33 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		0C7085FC14938B1C32A93175 /* EngineCore.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 21302474D10A365492A3C74C; };
-		101EE94FAEA199E016808879 /* AppViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A7BE89DC4046A35C258F6D3; };
-		2642658F143F67B86B656FA4 /* BoardStateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B211C08587004ED1AF04142; };
+		0251F81FE926D1331406A558 /* AppViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89F065E61DDB09F1C9852C6A; };
+		02BB5B3806B1F18DB323AC2B /* PictureInPicturePresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A25F31413EEC99BC3C1BFB32; };
+		0EE7781D23936B6980B96332 /* EngineCore.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 33772ACA646F4294B41ED756; };
+		1F2E2E5347A80FDC19793FEB /* BoardCalibration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F6409ACC73CF53C19FD8A05; };
 		305E4D8017994D09D0E2A5DD /* PikafishEngine.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0DECEC40B3F385E010BF1FDA; };
-		39CD8CDD00B16E26B7922F55 /* CalibrationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF09177DC8F077F2BF1D43DC; };
-		421E083F1EED70E749A56854 /* ReplayKitReceiver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0719C6E20A4E2B5140A2A569; };
-		65896E787BEF0F1C5AECA0A1 /* SampleHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17F9A80D37F98357458DAC10; };
-		6A65A042EE80E2A084979F7E /* BoardState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86751F6C3BA9696E86CE2699; };
-		6FA1A8487D7580AE8BC8914E /* BoardRecognizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF030A9189C26AA756F4DD04; };
-		7028E264C3A81EBCD9D6A020 /* AnalysisCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1202AA35E41E6AB15C107991; };
-		717EBA59D6DC2AD75AE16294 /* BoardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE7661D601AC749FC7AF4314; };
+		34EA3D9643B7A3B351D16CB7 /* BoardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 220F37EBBF0DAE4DE7148E01; };
+		3BF09761A1A0155DC35131D6 /* ScreenCaptureManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F18E34E1055E66F752F2E98; };
+		3C9B3AD5C0B73CD69A8913D3 /* XiangqiAIApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 488A6F0483905D53F7E81BDB; };
+		3D3FA6AA31AAF7598BEA0579 /* RecognitionWorker.swift in Sources */ = {isa = PBXBuildFile; fileRef = BDD2C1C0225C31781F860B09; };
+		41860FAF34F5D3C46E130FA9 /* BuiltInPieceTemplates.swift in Sources */ = {isa = PBXBuildFile; fileRef = DDAAF9143EAE1C08DF38A8FC; };
+		4CA1D6524E02A5B0B14584D2 /* AdviceSpeaker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06614B9766780B4A22048F2A; };
+		52A427E76E6A85DA8B056D0F /* BoardState.swift in Sources */ = {isa = PBXBuildFile; fileRef = E445091C0EA86B56B3F89938; };
+		681C9FFF141952E878BB1665 /* BoardStateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9472243E646B79934ACB9C8C; };
+		684D068CC533C9E05D4BB85B /* SampleHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 406145310BE45E471507359F; };
+		7929984196A5C5108DDAD6A5 /* BoardAutoCalibrator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8F0DABD621E477566FEE063; };
+		7DACB580BB89A29C334DD38C /* BoardRecognizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55B16DBB18311DE134BC8CAE; };
 		80443C4C81D67B7EDC8C2FB0 /* pikafish.nnue in Resources */ = {isa = PBXBuildFile; fileRef = 205A40EC73B60ED3B0D469BC; };
-		816099316A05AF4BF87B33D8 /* EngineController.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED2E3EAEE002A567286C66D2; };
-		998785578EC2D71D039D5175 /* PieceTemplateStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A6BEA6993C9D7E430290916; };
-		9F030DB62EAB3BD8B5836C81 /* XiangqiAIApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDDA4353D97EED0CC4208419; };
-		A863061A01F5AE98C4B95003 /* BoardCalibration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 290E2B25C8D846A8207EB8F3; };
-		B26EDC13210363F4BA0D02C3 /* ScreenCaptureManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = C13AA2514382C64831EB32F8; };
-		BBCB431449C7582887F3B9A5 /* BoardEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA7EB57B27964E0BAE75E73C; };
+		889168982AAA4C3179D13DA4 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5AC143953095EE17179DCD4; };
+		9AB0FE9109DE57CEDD8225DD /* PiPCardRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05C809CE049E2040862DDD67; };
+		AA24D818A1AFF8FE72044996 /* AnalysisCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8ABA4A9D6DACBAD90C2FB66; };
 		C0A96DBCB04359EFDF56E2C1 /* XiangqiBroadcast.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = A6E84F518FE9C27889FF3B68 /* XiangqiBroadcast.appex */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
-		CEE06B1393D279620A87C0CB /* PikafishBridge.mm in Sources */ = {isa = PBXBuildFile; fileRef = A3E7A5F677BA7ABBEF28AE2D; };
-		DE699E23BF4FBEF9E2BA62F7 /* PictureInPicturePresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = D76CB6073B44330A971E9F2D; };
-		E30496F829087EDB2278899A /* AdviceSpeaker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B7430A59A76F228053327A7; };
-		E63FD8F2728752BDFBF7B28C /* RecognitionWorker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 927FBCF89F0A83614BBEE4CD; };
-		F01D83ED3E2E3249BCCA4AEE /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94ED049368E3E8558982BD42; };
+		C6F992E4D8E948371F4E9651 /* CalibrationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF0BA9E504EBEC332A32E86A; };
+		D0A62E0E7D66439695F1A818 /* EngineController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FF2F4F13F27C26854D69D37; };
+		D3CAF3CEAE4C471A109E877E /* PikafishBridge.mm in Sources */ = {isa = PBXBuildFile; fileRef = 1E6C93A8DA684DD3692E36CA; };
+		D7CA2E3EAC108FA1ACF1511A /* BoardEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0DDAA52CC95E5F8CF1753A5; };
+		E520ABF584772044F2F3EC0D /* ReplayKitReceiver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A026C3C996896B124BE8745; };
+		EB275CD4DC3FCAE44E261FB6 /* PieceTemplateStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48822AFD0B7C60ACB29FB70D; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -65,34 +68,37 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		0719C6E20A4E2B5140A2A569 /* ReplayKitReceiver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ReplayKitReceiver.swift"; sourceTree = "<group>"; };
-		0A7BE89DC4046A35C258F6D3 /* AppViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppViewModel.swift"; sourceTree = "<group>"; };
-		0DECEC40B3F385E010BF1FDA /* PikafishEngine.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = "PikafishEngine.xcframework"; sourceTree = "<group>", includeInIndex = 0; };
-		1202AA35E41E6AB15C107991 /* AnalysisCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AnalysisCardView.swift"; sourceTree = "<group>"; };
-		17F9A80D37F98357458DAC10 /* SampleHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SampleHandler.swift"; sourceTree = "<group>"; };
-		1A6BEA6993C9D7E430290916 /* PieceTemplateStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PieceTemplateStore.swift"; sourceTree = "<group>"; };
+		05C809CE049E2040862DDD67 /* PiPCardRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PiPCardRenderer.swift"; sourceTree = "<group>"; };
+		06614B9766780B4A22048F2A /* AdviceSpeaker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AdviceSpeaker.swift"; sourceTree = "<group>"; };
+		0DECEC40B3F385E010BF1FDA /* PikafishEngine.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = "PikafishEngine.xcframework"; sourceTree = "<group>"; includeInIndex = 0; };
+		1E6C93A8DA684DD3692E36CA /* PikafishBridge.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = "PikafishBridge.mm"; sourceTree = "<group>"; };
 		205A40EC73B60ED3B0D469BC /* pikafish.nnue */ = {isa = PBXFileReference; lastKnownFileType = file; path = "pikafish.nnue"; sourceTree = "<group>"; };
-		21302474D10A365492A3C74C /* EngineCore.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = "EngineCore.cpp"; sourceTree = "<group>"; };
-		290E2B25C8D846A8207EB8F3 /* BoardCalibration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BoardCalibration.swift"; sourceTree = "<group>"; };
-		3B7430A59A76F228053327A7 /* AdviceSpeaker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AdviceSpeaker.swift"; sourceTree = "<group>"; };
-		56F99A69EABA66FBA9807874 /* BridgingHeader.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "BridgingHeader.h"; sourceTree = "<group>"; };
-		59A9A1DDD62FD7B82C31CA4F /* EngineCore.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "EngineCore.hpp"; sourceTree = "<group>"; };
-		6D6152A6CB2D5C4A8312B185 /* PikafishBridge.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "PikafishBridge.h"; sourceTree = "<group>"; };
-		7B211C08587004ED1AF04142 /* BoardStateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BoardStateTests.swift"; sourceTree = "<group>"; };
-		86751F6C3BA9696E86CE2699 /* BoardState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BoardState.swift"; sourceTree = "<group>"; };
-		927FBCF89F0A83614BBEE4CD /* RecognitionWorker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RecognitionWorker.swift"; sourceTree = "<group>"; };
-		94ED049368E3E8558982BD42 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ContentView.swift"; sourceTree = "<group>"; };
+		220F37EBBF0DAE4DE7148E01 /* BoardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BoardView.swift"; sourceTree = "<group>"; };
+		22B4924267DF4C6F3BD9DF3A /* PikafishBridge.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "PikafishBridge.h"; sourceTree = "<group>"; };
+		2A026C3C996896B124BE8745 /* ReplayKitReceiver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ReplayKitReceiver.swift"; sourceTree = "<group>"; };
+		33772ACA646F4294B41ED756 /* EngineCore.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = "EngineCore.cpp"; sourceTree = "<group>"; };
+		406145310BE45E471507359F /* SampleHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SampleHandler.swift"; sourceTree = "<group>"; };
+		48822AFD0B7C60ACB29FB70D /* PieceTemplateStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PieceTemplateStore.swift"; sourceTree = "<group>"; };
+		488A6F0483905D53F7E81BDB /* XiangqiAIApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "XiangqiAIApp.swift"; sourceTree = "<group>"; };
+		55B16DBB18311DE134BC8CAE /* BoardRecognizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BoardRecognizer.swift"; sourceTree = "<group>"; };
+		6F6409ACC73CF53C19FD8A05 /* BoardCalibration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BoardCalibration.swift"; sourceTree = "<group>"; };
+		7FF2F4F13F27C26854D69D37 /* EngineController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "EngineController.swift"; sourceTree = "<group>"; };
+		89F065E61DDB09F1C9852C6A /* AppViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppViewModel.swift"; sourceTree = "<group>"; };
+		9472243E646B79934ACB9C8C /* BoardStateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BoardStateTests.swift"; sourceTree = "<group>"; };
+		9F18E34E1055E66F752F2E98 /* ScreenCaptureManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ScreenCaptureManager.swift"; sourceTree = "<group>"; };
+		A25F31413EEC99BC3C1BFB32 /* PictureInPicturePresenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PictureInPicturePresenter.swift"; sourceTree = "<group>"; };
 		A2C6C89C10B2BE6876D4A4C1 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Info.plist"; sourceTree = "<group>"; };
-		A3E7A5F677BA7ABBEF28AE2D /* PikafishBridge.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = "PikafishBridge.mm"; sourceTree = "<group>"; };
-		C13AA2514382C64831EB32F8 /* ScreenCaptureManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ScreenCaptureManager.swift"; sourceTree = "<group>"; };
-		CA7EB57B27964E0BAE75E73C /* BoardEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BoardEditorView.swift"; sourceTree = "<group>"; };
+		A8F0DABD621E477566FEE063 /* BoardAutoCalibrator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BoardAutoCalibrator.swift"; sourceTree = "<group>"; };
+		B0DDAA52CC95E5F8CF1753A5 /* BoardEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BoardEditorView.swift"; sourceTree = "<group>"; };
+		BA43A334A6550B6CA7983899 /* EngineCore.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "EngineCore.hpp"; sourceTree = "<group>"; };
+		BDD2C1C0225C31781F860B09 /* RecognitionWorker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RecognitionWorker.swift"; sourceTree = "<group>"; };
 		CAB8241E2A3F6352B8339D0E /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Info.plist"; sourceTree = "<group>"; };
-		CF030A9189C26AA756F4DD04 /* BoardRecognizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BoardRecognizer.swift"; sourceTree = "<group>"; };
-		D76CB6073B44330A971E9F2D /* PictureInPicturePresenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PictureInPicturePresenter.swift"; sourceTree = "<group>"; };
-		DF09177DC8F077F2BF1D43DC /* CalibrationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CalibrationView.swift"; sourceTree = "<group>"; };
-		ED2E3EAEE002A567286C66D2 /* EngineController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "EngineController.swift"; sourceTree = "<group>"; };
-		FDDA4353D97EED0CC4208419 /* XiangqiAIApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "XiangqiAIApp.swift"; sourceTree = "<group>"; };
-		FE7661D601AC749FC7AF4314 /* BoardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BoardView.swift"; sourceTree = "<group>"; };
+		D8ABA4A9D6DACBAD90C2FB66 /* AnalysisCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AnalysisCardView.swift"; sourceTree = "<group>"; };
+		DDAAF9143EAE1C08DF38A8FC /* BuiltInPieceTemplates.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BuiltInPieceTemplates.swift"; sourceTree = "<group>"; };
+		E445091C0EA86B56B3F89938 /* BoardState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BoardState.swift"; sourceTree = "<group>"; };
+		E5AC143953095EE17179DCD4 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ContentView.swift"; sourceTree = "<group>"; };
+		EAB545CA721590497803BF27 /* BridgingHeader.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "BridgingHeader.h"; sourceTree = "<group>"; };
+		EF0BA9E504EBEC332A32E86A /* CalibrationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CalibrationView.swift"; sourceTree = "<group>"; };
 		A612554AFBDBB78BBE69496E /* XiangqiAI.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = XiangqiAI.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A6E84F518FE9C27889FF3B68 /* XiangqiBroadcast.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = XiangqiBroadcast.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		05961EF902A712AD349F61A6 /* XiangqiAITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = XiangqiAITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -124,22 +130,37 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		0E0FE2938721E2798765CCD5 /* Recognition */ = {
+			isa = PBXGroup;
+			children = (
+				A8F0DABD621E477566FEE063 /* BoardAutoCalibrator.swift */,
+				55B16DBB18311DE134BC8CAE /* BoardRecognizer.swift */,
+				DDAAF9143EAE1C08DF38A8FC /* BuiltInPieceTemplates.swift */,
+				48822AFD0B7C60ACB29FB70D /* PieceTemplateStore.swift */,
+			);
+			path = Recognition;
+			sourceTree = "<group>";
+		};
 		0F83997A540CF8E30E94DE6A /* BroadcastExtension */ = {
 			isa = PBXGroup;
 			children = (
 				CAB8241E2A3F6352B8339D0E /* Info.plist */,
-				17F9A80D37F98357458DAC10 /* SampleHandler.swift */,
+				406145310BE45E471507359F /* SampleHandler.swift */,
 			);
 			path = BroadcastExtension;
 			sourceTree = "<group>";
 		};
-		14CEC3A21E54D2DD5AB31760 /* Models */ = {
+		1D385943BDBFC1513A1906C8 /* Engine */ = {
 			isa = PBXGroup;
 			children = (
-				290E2B25C8D846A8207EB8F3 /* BoardCalibration.swift */,
-				86751F6C3BA9696E86CE2699 /* BoardState.swift */,
+				EAB545CA721590497803BF27 /* BridgingHeader.h */,
+				7FF2F4F13F27C26854D69D37 /* EngineController.swift */,
+				33772ACA646F4294B41ED756 /* EngineCore.cpp */,
+				BA43A334A6550B6CA7983899 /* EngineCore.hpp */,
+				22B4924267DF4C6F3BD9DF3A /* PikafishBridge.h */,
+				1E6C93A8DA684DD3692E36CA /* PikafishBridge.mm */,
 			);
-			path = Models;
+			path = Engine;
 			sourceTree = "<group>";
 		};
 		251696D2FACF7833E3C5DA3C /* Frameworks */ = {
@@ -150,78 +171,84 @@
 			path = Frameworks;
 			sourceTree = "<group>";
 		};
-		27D634BA6E6592735FC67482 /* Engine */ = {
+		41A765CDCB642A96333E7D28 /* XiangqiAITests */ = {
 			isa = PBXGroup;
 			children = (
-				56F99A69EABA66FBA9807874 /* BridgingHeader.h */,
-				ED2E3EAEE002A567286C66D2 /* EngineController.swift */,
-				21302474D10A365492A3C74C /* EngineCore.cpp */,
-				59A9A1DDD62FD7B82C31CA4F /* EngineCore.hpp */,
-				6D6152A6CB2D5C4A8312B185 /* PikafishBridge.h */,
-				A3E7A5F677BA7ABBEF28AE2D /* PikafishBridge.mm */,
+				9472243E646B79934ACB9C8C /* BoardStateTests.swift */,
 			);
-			path = Engine;
+			path = XiangqiAITests;
 			sourceTree = "<group>";
 		};
-		53F2A8F553ECE0A714D4DE53 /* Views */ = {
+		4FD4354129C04D92F524E920 /* Views */ = {
 			isa = PBXGroup;
 			children = (
-				1202AA35E41E6AB15C107991 /* AnalysisCardView.swift */,
-				CA7EB57B27964E0BAE75E73C /* BoardEditorView.swift */,
-				FE7661D601AC749FC7AF4314 /* BoardView.swift */,
-				DF09177DC8F077F2BF1D43DC /* CalibrationView.swift */,
-				94ED049368E3E8558982BD42 /* ContentView.swift */,
+				D8ABA4A9D6DACBAD90C2FB66 /* AnalysisCardView.swift */,
+				B0DDAA52CC95E5F8CF1753A5 /* BoardEditorView.swift */,
+				220F37EBBF0DAE4DE7148E01 /* BoardView.swift */,
+				EF0BA9E504EBEC332A32E86A /* CalibrationView.swift */,
+				E5AC143953095EE17179DCD4 /* ContentView.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
 		};
-		62E40CEF39B786EA1ECEE113 /* Capture */ = {
+		6D1FD194EA7EC5CD8CF9BDC3 /* ViewModels */ = {
 			isa = PBXGroup;
 			children = (
-				0719C6E20A4E2B5140A2A569 /* ReplayKitReceiver.swift */,
-				C13AA2514382C64831EB32F8 /* ScreenCaptureManager.swift */,
+				89F065E61DDB09F1C9852C6A /* AppViewModel.swift */,
+				BDD2C1C0225C31781F860B09 /* RecognitionWorker.swift */,
+			);
+			path = ViewModels;
+			sourceTree = "<group>";
+		};
+		74E94F59B8B12F71ED54CA12 /* Capture */ = {
+			isa = PBXGroup;
+			children = (
+				2A026C3C996896B124BE8745 /* ReplayKitReceiver.swift */,
+				9F18E34E1055E66F752F2E98 /* ScreenCaptureManager.swift */,
 			);
 			path = Capture;
 			sourceTree = "<group>";
 		};
-		7F817A8EDF99EC519ED5B39F /* Resources */ = {
+		8745CCAB0C10E21A8E0CF84B /* Models */ = {
 			isa = PBXGroup;
 			children = (
-				205A40EC73B60ED3B0D469BC /* pikafish.nnue */,
+				6F6409ACC73CF53C19FD8A05 /* BoardCalibration.swift */,
+				E445091C0EA86B56B3F89938 /* BoardState.swift */,
 			);
-			path = Resources;
+			path = Models;
+			sourceTree = "<group>";
+		};
+		8A30D56CFF5FF27A3F2EBFB1 /* Output */ = {
+			isa = PBXGroup;
+			children = (
+				06614B9766780B4A22048F2A /* AdviceSpeaker.swift */,
+				05C809CE049E2040862DDD67 /* PiPCardRenderer.swift */,
+				A25F31413EEC99BC3C1BFB32 /* PictureInPicturePresenter.swift */,
+			);
+			path = Output;
 			sourceTree = "<group>";
 		};
 		8AEC345AF92FEBA935540FBF /* Tests */ = {
 			isa = PBXGroup;
 			children = (
-				EEA78F8CA99EC46787E7EB5B /* XiangqiAITests */,
+				41A765CDCB642A96333E7D28 /* XiangqiAITests */,
 			);
 			path = Tests;
-			sourceTree = "<group>";
-		};
-		A69A4FD1AACE12983CA35E85 /* Output */ = {
-			isa = PBXGroup;
-			children = (
-				3B7430A59A76F228053327A7 /* AdviceSpeaker.swift */,
-				D76CB6073B44330A971E9F2D /* PictureInPicturePresenter.swift */,
-			);
-			path = Output;
 			sourceTree = "<group>";
 		};
 		AC6545EDE5A39074A15E6244 /* App */ = {
 			isa = PBXGroup;
 			children = (
-				62E40CEF39B786EA1ECEE113 /* Capture */,
-				27D634BA6E6592735FC67482 /* Engine */,
-				14CEC3A21E54D2DD5AB31760 /* Models */,
-				A69A4FD1AACE12983CA35E85 /* Output */,
-				F3F4D8CE1438D4D4921386C1 /* Recognition */,
-				7F817A8EDF99EC519ED5B39F /* Resources */,
-				EDF45DAFBC8BF4576D5405B1 /* ViewModels */,
-				53F2A8F553ECE0A714D4DE53 /* Views */,
+				74E94F59B8B12F71ED54CA12 /* Capture */,
+				1D385943BDBFC1513A1906C8 /* Engine */,
+				8745CCAB0C10E21A8E0CF84B /* Models */,
+				8A30D56CFF5FF27A3F2EBFB1 /* Output */,
+				0E0FE2938721E2798765CCD5 /* Recognition */,
+				D9D8DAA0832B8A82C7A62D1F /* Resources */,
+				6D1FD194EA7EC5CD8CF9BDC3 /* ViewModels */,
+				4FD4354129C04D92F524E920 /* Views */,
 				A2C6C89C10B2BE6876D4A4C1 /* Info.plist */,
-				FDDA4353D97EED0CC4208419 /* XiangqiAIApp.swift */,
+				488A6F0483905D53F7E81BDB /* XiangqiAIApp.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -236,30 +263,12 @@
 			name = Products;
 			sourceTree = "<group>";
 		};
-		EDF45DAFBC8BF4576D5405B1 /* ViewModels */ = {
+		D9D8DAA0832B8A82C7A62D1F /* Resources */ = {
 			isa = PBXGroup;
 			children = (
-				0A7BE89DC4046A35C258F6D3 /* AppViewModel.swift */,
-				927FBCF89F0A83614BBEE4CD /* RecognitionWorker.swift */,
+				205A40EC73B60ED3B0D469BC /* pikafish.nnue */,
 			);
-			path = ViewModels;
-			sourceTree = "<group>";
-		};
-		EEA78F8CA99EC46787E7EB5B /* XiangqiAITests */ = {
-			isa = PBXGroup;
-			children = (
-				7B211C08587004ED1AF04142 /* BoardStateTests.swift */,
-			);
-			path = XiangqiAITests;
-			sourceTree = "<group>";
-		};
-		F3F4D8CE1438D4D4921386C1 /* Recognition */ = {
-			isa = PBXGroup;
-			children = (
-				CF030A9189C26AA756F4DD04 /* BoardRecognizer.swift */,
-				1A6BEA6993C9D7E430290916 /* PieceTemplateStore.swift */,
-			);
-			path = Recognition;
+			path = Resources;
 			sourceTree = "<group>";
 		};
 		FFC919AFB406B0BD730DB117 /* Root */ = {
@@ -403,25 +412,28 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				421E083F1EED70E749A56854 /* ReplayKitReceiver.swift in Sources */,
-				B26EDC13210363F4BA0D02C3 /* ScreenCaptureManager.swift in Sources */,
-				816099316A05AF4BF87B33D8 /* EngineController.swift in Sources */,
-				0C7085FC14938B1C32A93175 /* EngineCore.cpp in Sources */,
-				CEE06B1393D279620A87C0CB /* PikafishBridge.mm in Sources */,
-				A863061A01F5AE98C4B95003 /* BoardCalibration.swift in Sources */,
-				6A65A042EE80E2A084979F7E /* BoardState.swift in Sources */,
-				E30496F829087EDB2278899A /* AdviceSpeaker.swift in Sources */,
-				DE699E23BF4FBEF9E2BA62F7 /* PictureInPicturePresenter.swift in Sources */,
-				6FA1A8487D7580AE8BC8914E /* BoardRecognizer.swift in Sources */,
-				998785578EC2D71D039D5175 /* PieceTemplateStore.swift in Sources */,
-				101EE94FAEA199E016808879 /* AppViewModel.swift in Sources */,
-				E63FD8F2728752BDFBF7B28C /* RecognitionWorker.swift in Sources */,
-				7028E264C3A81EBCD9D6A020 /* AnalysisCardView.swift in Sources */,
-				BBCB431449C7582887F3B9A5 /* BoardEditorView.swift in Sources */,
-				717EBA59D6DC2AD75AE16294 /* BoardView.swift in Sources */,
-				39CD8CDD00B16E26B7922F55 /* CalibrationView.swift in Sources */,
-				F01D83ED3E2E3249BCCA4AEE /* ContentView.swift in Sources */,
-				9F030DB62EAB3BD8B5836C81 /* XiangqiAIApp.swift in Sources */,
+				E520ABF584772044F2F3EC0D /* ReplayKitReceiver.swift in Sources */,
+				3BF09761A1A0155DC35131D6 /* ScreenCaptureManager.swift in Sources */,
+				D0A62E0E7D66439695F1A818 /* EngineController.swift in Sources */,
+				0EE7781D23936B6980B96332 /* EngineCore.cpp in Sources */,
+				D3CAF3CEAE4C471A109E877E /* PikafishBridge.mm in Sources */,
+				1F2E2E5347A80FDC19793FEB /* BoardCalibration.swift in Sources */,
+				52A427E76E6A85DA8B056D0F /* BoardState.swift in Sources */,
+				4CA1D6524E02A5B0B14584D2 /* AdviceSpeaker.swift in Sources */,
+				9AB0FE9109DE57CEDD8225DD /* PiPCardRenderer.swift in Sources */,
+				02BB5B3806B1F18DB323AC2B /* PictureInPicturePresenter.swift in Sources */,
+				7929984196A5C5108DDAD6A5 /* BoardAutoCalibrator.swift in Sources */,
+				7DACB580BB89A29C334DD38C /* BoardRecognizer.swift in Sources */,
+				41860FAF34F5D3C46E130FA9 /* BuiltInPieceTemplates.swift in Sources */,
+				EB275CD4DC3FCAE44E261FB6 /* PieceTemplateStore.swift in Sources */,
+				0251F81FE926D1331406A558 /* AppViewModel.swift in Sources */,
+				3D3FA6AA31AAF7598BEA0579 /* RecognitionWorker.swift in Sources */,
+				AA24D818A1AFF8FE72044996 /* AnalysisCardView.swift in Sources */,
+				D7CA2E3EAC108FA1ACF1511A /* BoardEditorView.swift in Sources */,
+				34EA3D9643B7A3B351D16CB7 /* BoardView.swift in Sources */,
+				C6F992E4D8E948371F4E9651 /* CalibrationView.swift in Sources */,
+				889168982AAA4C3179D13DA4 /* ContentView.swift in Sources */,
+				3C9B3AD5C0B73CD69A8913D3 /* XiangqiAIApp.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -429,7 +441,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				65896E787BEF0F1C5AECA0A1 /* SampleHandler.swift in Sources */,
+				684D068CC533C9E05D4BB85B /* SampleHandler.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -437,7 +449,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				2642658F143F67B86B656FA4 /* BoardStateTests.swift in Sources */,
+				681C9FFF141952E878BB1665 /* BoardStateTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -520,7 +532,7 @@
 				INFOPLIST_FILE = "App/Info.plist";
 				IPHONEOS_DEPLOYMENT_TARGET = "17.0";
 				MARKETING_VERSION = "0.1.0";
-				PRODUCT_BUNDLE_IDENTIFIER = "com.xqaihelper.p755087";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.example.XiangqiAI";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_OBJC_BRIDGING_HEADER = "App/Engine/BridgingHeader.h";
@@ -542,7 +554,7 @@
 				INFOPLIST_FILE = "App/Info.plist";
 				IPHONEOS_DEPLOYMENT_TARGET = "17.0";
 				MARKETING_VERSION = "0.1.0";
-				PRODUCT_BUNDLE_IDENTIFIER = "com.xqaihelper.p755087";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.example.XiangqiAI";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_OBJC_BRIDGING_HEADER = "App/Engine/BridgingHeader.h";
@@ -566,7 +578,7 @@
 				IPHONEOS_DEPLOYMENT_TARGET = "17.0";
 				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/../../Frameworks", "@executable_path/Frameworks",);
 				MARKETING_VERSION = "0.1.0";
-				PRODUCT_BUNDLE_IDENTIFIER = "com.xqaihelper.p755087.broadcast";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.example.XiangqiAI.broadcast";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				SWIFT_VERSION = "5.0";
@@ -586,7 +598,7 @@
 				IPHONEOS_DEPLOYMENT_TARGET = "17.0";
 				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/../../Frameworks", "@executable_path/Frameworks",);
 				MARKETING_VERSION = "0.1.0";
-				PRODUCT_BUNDLE_IDENTIFIER = "com.xqaihelper.p755087.broadcast";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.example.XiangqiAI.broadcast";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				SWIFT_VERSION = "5.0";
@@ -603,7 +615,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = "17.0";
 				MARKETING_VERSION = "0.1.0";
-				PRODUCT_BUNDLE_IDENTIFIER = "com.xqaihelper.p755087.Tests";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.example.XiangqiAI.Tests";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = "5.0";
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/XiangqiAI.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/XiangqiAI";
@@ -620,7 +632,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = "17.0";
 				MARKETING_VERSION = "0.1.0";
-				PRODUCT_BUNDLE_IDENTIFIER = "com.xqaihelper.p755087.Tests";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.example.XiangqiAI.Tests";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = "5.0";
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/XiangqiAI.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/XiangqiAI";
