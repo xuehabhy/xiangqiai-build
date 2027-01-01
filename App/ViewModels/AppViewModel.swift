@@ -64,6 +64,12 @@ final class AppViewModel: ObservableObject {
     private var lastImageSizeText = ""
     private var lastUsedCalText = ""
     private var lastSelfTestText = ""
+    private var voteWindow: [[String?]] = []
+    private let voteWindowSize = 5
+    private var diagnosticsTimer: Timer?
+    private var forcedRetryCount = 0
+    private let voteKinds = ["K", "R", "N", "B", "A", "C", "P",
+                            "k", "r", "n", "b", "a", "c", "p"]
     private var lastAutoLearnedCalibrationKey = ""
     private var cancellables = Set<AnyCancellable>()
     private var screenCaptureObject: AnyObject?
@@ -143,6 +149,8 @@ final class AppViewModel: ObservableObject {
     func startReplayKitMode() {
         speaker.requestPermissionsIfNeeded()
         engine.prepareEngine()
+        engine.runEngineSelfTest()
+        startDiagnosticsTicker()
         hasReceivedReplayFrame = false
         guard replayReceiver.start() else {
             replayKitStatus = "本机读屏端口启动失败（可能被上次进程占用），请彻底关闭助手 App 后重试。"
@@ -273,12 +281,53 @@ final class AppViewModel: ObservableObject {
         return true
     }
 
+    /// Majority vote over the last few frames removes glyph-classification jitter.
+    /// A jittery board used to restart Pikafish on every frame, so no move ever appeared.
+    private func stabilize(_ snapshot: [String?]) -> (BoardState, Set<Int>) {
+        voteWindow.append(snapshot)
+        if voteWindow.count > voteWindowSize { voteWindow.removeFirst() }
+        let total = voteWindow.count
+        var squares = [String?](repeating: nil, count: 90)
+        var disagree = Set<Int>()
+        for i in 0..<90 {
+            var counts: [String: Int] = [:]
+            var emptyCount = 0
+            for snap in voteWindow {
+                if let code = snap[i] {
+                    counts[code, default: 0] += 1
+                } else {
+                    emptyCount += 1
+                }
+            }
+            var bestCode: String? = nil
+            var bestCount = emptyCount
+            for code in voteKinds {
+                let count = counts[code] ?? 0
+                if count > bestCount {
+                    bestCount = count
+                    bestCode = code
+                }
+            }
+            squares[i] = bestCode
+            if bestCount < total { disagree.insert(i) }
+        }
+        return (BoardState(squares: squares), disagree)
+    }
+
+    private func startDiagnosticsTicker() {
+        guard diagnosticsTimer == nil else { return }
+        diagnosticsTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.refreshPiPIfNeeded() }
+        }
+    }
+
     private func applyRecognition(_ result: RecognitionResult) {
         if autoLearnStartingSkin(result), let image = latestCGImage {
             handleFrame(image, force: true)
             return
         }
-        let newPlacement = result.board.placementFEN()
+        let (stableBoard, disagree) = stabilize(result.board.squares)
+        let newPlacement = stableBoard.placementFEN()
         if newPlacement == lastCandidatePlacement {
             stableCount += 1
         } else {
@@ -287,8 +336,10 @@ final class AppViewModel: ObservableObject {
         }
 
         latestFeatures = result.featuresByLogicalIndex
-        board = result.board
-        uncertainIndices = result.uncertainIndices
+        board = stableBoard
+        var uncertain = result.uncertainIndices
+        for index in disagree where board.squares[index] != nil { uncertain.insert(index) }
+        uncertainIndices = uncertain
         lastMeanScore = result.meanScore
         lastImageSizeText = result.imageSizeText
         lastSelfTestText = result.selfTestText
@@ -296,7 +347,7 @@ final class AppViewModel: ObservableObject {
             lastUsedCalText = String(format: "%.3f,%.3f,%.3f,%.3f,%d",
                                      uc.minX, uc.maxX, uc.minY, uc.maxY, uc.blackAtBottom ? 1 : 0)
         }
-        recognitionInfo = "模板命中 \(result.templateHits) · OCR \(result.ocrAttempts) · 待确认 \(uncertainIndices.count)"
+        recognitionInfo = "模板命中 \(result.templateHits) · OCR \(result.ocrAttempts) · 待确认 \(uncertainIndices.count) · 稳定\(stableCount)"
         refreshPiPIfNeeded()
 
         // Toggle side-to-move only on a newly stabilized board change caused by a move.
@@ -321,8 +372,6 @@ final class AppViewModel: ObservableObject {
             return
         }
 
-        // Always let Pikafish analyze a stabilized board. A few uncertain glyphs must never
-        // block suggestions, and must never cause restart storms either.
         statusMessage = uncertainIndices.isEmpty
             ? "局面已识别（\(sideToMove.label)行棋），正在分析正招…"
             : "局面已识别（\(uncertainIndices.count) 子低置信，按当前识别分析）"
@@ -435,14 +484,14 @@ final class AppViewModel: ObservableObject {
 
     // MARK: - Analysis & output
 
-    private func scheduleAutoAnalysis(newPlacement: String) {
-        guard newPlacement != lastAnalyzedPlacement else { return }
+    private func scheduleAutoAnalysis(newPlacement: String, force: Bool = false) {
+        guard force || newPlacement != lastAnalyzedPlacement else { return }
         if engine.isThinking {
             // Do not interrupt a running search; its completion callback will re-check the board.
             return
         }
         let elapsed = Date().timeIntervalSince(lastAnalysisStart)
-        if elapsed < 1.6 {
+        if !force && elapsed < 1.6 {
             // Retry on a later recognition tick once cooldown elapses.
             let delay = 1.65 - elapsed
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
@@ -454,10 +503,10 @@ final class AppViewModel: ObservableObject {
             }
             return
         }
-        runAnalysis()
+        runAnalysis(force: force)
     }
 
-    func runAnalysis() {
+    func runAnalysis(force: Bool = false) {
         let warnings = board.validationWarnings()
         if !warnings.isEmpty {
             engine.reportIdleStatus("校验异常：\(warnings.joined(separator: "、"))")
@@ -473,6 +522,7 @@ final class AppViewModel: ObservableObject {
         engine.analyze(board: board, side: side, movetimeMs: ms, multiPV: 3) { [weak self] best in
             guard let self else { return }
             if let best {
+                self.forcedRetryCount = 0
                 let isBackground = UIApplication.shared.applicationState != .active
                 self.speaker.announce(
                     uci: best.uciMove,
@@ -482,6 +532,17 @@ final class AppViewModel: ObservableObject {
                     notify: self.notificationEnabled && isBackground,
                     scoreText: best.scoreText
                 )
+            } else {
+                // Watchdog / no result: back off, then force at most 3 retries so the
+                // card can never stay on "计算中…" forever.
+                self.forcedRetryCount += 1
+                if self.forcedRetryCount <= 3 && self.autoAnalyze {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) { [weak self] in
+                        guard let self, self.autoAnalyze, !self.engine.isThinking else { return }
+                        self.lastAnalyzedPlacement = ""
+                        self.runAnalysis(force: true)
+                    }
+                }
             }
             self.refreshPiPIfNeeded()
             // If board changed while the engine was thinking, schedule one follow-up analysis.
@@ -518,8 +579,10 @@ final class AppViewModel: ObservableObject {
             idleHint = "得分 \(String(format: "%.2f", lastMeanScore)) · 待确认 \(uncertainIndices.count)"
         }
         let headText = engine.bestNotation.isEmpty ? (engine.isThinking ? "计算中…" : "等待支招") : engine.bestNotation
-        let diag1 = lastSelfTestText.isEmpty ? "自检运行中…" : lastSelfTestText
-        let diag2 = "帧 \(lastImageSizeText) 网格 \(lastUsedCalText)"
+        let waitSecs = engine.isThinking ? Int(Date().timeIntervalSince(lastAnalysisStart)) : 0
+        let diag1 = "稳定\(stableCount) · 得分\(String(format: "%.2f", lastMeanScore)) · 待确认\(uncertainIndices.count) · 分析#\(engine.analysisSerial)\(engine.isThinking ? " 等待\(waitSecs)s" : "")"
+        let diag2 = (lastSelfTestText.isEmpty ? "自检运行中…" : lastSelfTestText) + " · " + engine.engineSelfTestText
+        let diag3 = "帧 \(lastImageSizeText) 网格 \(lastUsedCalText)"
         return PiPCardRenderer.image(
             bestNotation: headText,
             scoreText: engine.scoreText,
@@ -527,6 +590,7 @@ final class AppViewModel: ObservableObject {
             subLine: engine.bestUci.isEmpty ? idleHint : "\(engine.bestUci) · 副招 \(engine.candidates.dropFirst().prefix(2).map(\.notation).joined(separator: " / "))",
             diagLine1: diag1,
             diagLine2: diag2,
+            diagLine3: diag3,
             board: board,
             segment: bestSegment,
             blackAtBottom: calibration.blackAtBottom

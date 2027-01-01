@@ -10,6 +10,8 @@ final class EngineController: ObservableObject {
     @Published private(set) var isThinking: Bool = false
     @Published private(set) var engineStatus: String = "引擎尚未加载"
     @Published private(set) var engineReady: Bool = false
+    @Published private(set) var engineSelfTestText: String = "引擎自检未运行"
+    @Published private(set) var analysisSerial: Int = 0
 
     private var bridge: PikafishBridge?
     private var generation: Int = 0
@@ -51,19 +53,20 @@ final class EngineController: ObservableObject {
         guard let bridge else {
             isThinking = false
             scoreText = "-"
+            engineStatus = "引擎未就绪（缺少权重或初始化失败）"
             onBest?(nil)
             return
         }
 
         watchdogItem?.cancel()
-        pendingOnBest?(nil)
+        watchdogItem = nil
         pendingOnBest = nil
-        if isThinking {
-            // Stop the previous search so the serial engine queue is not blocked.
-            bridge.cancel()
-        }
+        // Stop any previous search so the serial engine queue frees up immediately.
+        // cancel() no longer mutates generations, so results are never orphaned.
+        bridge.cancel()
 
         generation += 1
+        analysisSerial += 1
         let gen = generation
         analysisBoard = board
         isThinking = true
@@ -71,15 +74,14 @@ final class EngineController: ObservableObject {
         engineStatus = "皮卡鱼思考中…（\(movetimeMs)ms，MultiPV \(multiPV)）"
         pendingOnBest = onBest
 
-        // Watchdog: never allow isThinking to stay stuck on screen indefinitely.
-        let timeoutSec = Double(movetimeMs) / 1000.0 + 5.0
+        // Watchdog is a last-resort safety net only (EngineCore caps at movetime+4s).
+        let timeoutSec = Double(movetimeMs) / 1000.0 + 20.0
         let work = DispatchWorkItem { [weak self] in
             Task { @MainActor [weak self] in
                 guard let self, self.generation == gen, self.isThinking else { return }
                 self.isThinking = false
-                self.scoreText = "超时"
-                self.engineStatus = "分析超时已自动复位，等待重新计算"
-                self.bridge?.cancel()
+                self.scoreText = "分析超时"
+                self.engineStatus = "分析超时已自动复位，准备重新计算"
                 let cb = self.pendingOnBest
                 self.pendingOnBest = nil
                 cb?(nil)
@@ -94,19 +96,33 @@ final class EngineController: ObservableObject {
                          generation: gen) { [weak self] rawCandidates, bestMove, returnedGen, errorMessage in
             Task { @MainActor in
                 guard let self else { return }
-                guard returnedGen == self.generation else {
-                    // A stale search finished; never leave current state stuck if nothing newer is running.
+                let isCurrent = returnedGen == self.generation
+                guard isCurrent || self.isThinking else {
+                    // A genuinely stale result and nothing is waiting: ignore it.
                     return
                 }
-                self.watchdogItem?.cancel()
-                self.watchdogItem = nil
-                self.isThinking = false
-                let cb = self.pendingOnBest
-                self.pendingOnBest = nil
+                if isCurrent {
+                    self.watchdogItem?.cancel()
+                    self.watchdogItem = nil
+                    self.isThinking = false
+                }
+                let cb = isCurrent ? self.pendingOnBest : nil
+                if isCurrent { self.pendingOnBest = nil }
 
                 if let errorMessage, !errorMessage.isEmpty {
-                    self.scoreText = "无效局面"
-                    self.engineStatus = "局面分析失败：\(errorMessage)"
+                    if isCurrent {
+                        self.scoreText = "无效局面"
+                        self.engineStatus = "局面分析失败：\(errorMessage)"
+                    }
+                    cb?(nil)
+                    return
+                }
+                guard !rawCandidates.isEmpty || !bestMove.isEmpty else {
+                    // No line at all: keep UI honest instead of an endless "计算中…".
+                    if isCurrent {
+                        self.scoreText = "无结果"
+                        self.engineStatus = "引擎未返回走法，等待重新计算"
+                    }
                     cb?(nil)
                     return
                 }
@@ -128,23 +144,56 @@ final class EngineController: ObservableObject {
                 }
 
                 let resolvedBest = bestMove.isEmpty ? (lines.first?.uciMove ?? "") : bestMove
+                // Even a stale-but-valid line is shown as a reference move, so the
+                // floating card never sits on "计算中…" while recognition jitters.
                 self.candidates = lines
                 self.bestUci = resolvedBest
                 self.bestNotation = resolvedBest.isEmpty ? "无可用招" : boardSnapshot.notation(forUci: resolvedBest)
                 if let top = lines.first(where: { $0.uciMove == resolvedBest }) ?? lines.first {
                     self.bestPvText = top.pv
                     self.scoreText = top.scoreText
-                    self.engineStatus = "深度 \(top.depth) · 最佳走法 \(resolvedBest)"
+                    self.engineStatus = isCurrent
+                        ? "深度 \(top.depth) · 最佳走法 \(resolvedBest)"
+                        : "参考招 · 深度 \(top.depth)（识别更新中）"
                     cb?(CandidateLine(uciMove: resolvedBest,
                                       notation: self.bestNotation,
                                       scoreText: self.scoreText,
                                       depth: top.depth,
                                       pv: top.pv))
-                } else {
+                } else if isCurrent {
                     self.bestPvText = ""
                     self.scoreText = "-"
                     self.engineStatus = "没有可用走法（可能绝杀/困毙）"
                     cb?(nil)
+                }
+            }
+        }
+    }
+
+    /// Verifies the whole Pikafish chain on the device with a known legal opening FEN.
+    /// The result is shown on the floating card, so a broken engine is visible immediately.
+    func runEngineSelfTest() {
+        engineSelfTestText = "引擎自检中…"
+        prepareEngine()
+        guard let bridge else {
+            engineSelfTestText = "引擎自检✗ 未初始化"
+            return
+        }
+        let start = Date()
+        let fen = BoardState.startFEN
+        bridge.analyzeFEN(fen, movetimeMs: 600, multiPV: 1, generation: 900_000) {
+            [weak self] items, bestMove, _, errorMessage in
+            Task { @MainActor in
+                guard let self else { return }
+                let secs = Date().timeIntervalSince(start)
+                if let errorMessage, !errorMessage.isEmpty {
+                    self.engineSelfTestText = String(format: "引擎自检✗ %.1fs 错误", secs)
+                } else if !bestMove.isEmpty || !items.isEmpty {
+                    let bm = bestMove.isEmpty ? (items.first?.uciMove ?? "") : bestMove
+                    self.engineSelfTestText = String(format: "引擎自检✓ %@ 深%d %.1fs",
+                                                     bm, items.first?.depth ?? 0, secs)
+                } else {
+                    self.engineSelfTestText = String(format: "引擎自检✗ %.1fs 无结果", secs)
                 }
             }
         }
@@ -162,5 +211,9 @@ final class EngineController: ObservableObject {
         pendingOnBest = nil
         bridge?.cancel()
         isThinking = false
+        scoreText = "尚未分析"
+        bestUci = ""
+        bestNotation = ""
+        candidates = []
     }
 }

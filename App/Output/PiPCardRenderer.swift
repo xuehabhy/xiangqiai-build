@@ -17,6 +17,7 @@ enum PiPCardRenderer {
                       subLine: String,
                       diagLine1: String = "",
                       diagLine2: String = "",
+                      diagLine3: String = "",
                       board: BoardState,
                       segment: MoveSegment?,
                       blackAtBottom: Bool) -> UIImage {
@@ -66,6 +67,10 @@ enum PiPCardRenderer {
                      color: UIColor.yellow.withAlphaComponent(0.92),
                      maxWidth: textWidth)
             drawText(diagLine2, at: CGPoint(x: tx, y: 196 * scale),
+                     font: .systemFont(ofSize: 10 * scale),
+                     color: UIColor.white.withAlphaComponent(0.65),
+                     maxWidth: textWidth)
+            drawText(diagLine3, at: CGPoint(x: tx, y: 216 * scale),
                      font: .systemFont(ofSize: 10 * scale),
                      color: UIColor.white.withAlphaComponent(0.65),
                      maxWidth: textWidth)

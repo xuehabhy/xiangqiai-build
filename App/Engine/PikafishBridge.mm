@@ -80,23 +80,10 @@ std::string toSTDString(NSString *s) {
     std::string fenStr = toSTDString(fen);
 
     dispatch_async(_queue, ^{
-        if (_latestGeneration.load() != gen) {
-            dispatch_async(dispatch_get_main_queue(), ^{
-                handler(@[], @"", static_cast<NSInteger>(gen), nil);
-            });
-            return;
-        }
-        std::atomic<unsigned long long>* latestGen = &_latestGeneration;
+        // Never drop a result silently. Every analyze() call produces exactly one
+        // completion; the Swift layer decides whether it is current or a reference line.
         _core->analyze(fenStr, static_cast<int>(movetimeMs), static_cast<int>(multiPV), gen,
-                       [latestGen, gen, handler](const XiangqiEngine::AnalysisResult& r) {
-            // Called on our serial analysis queue, never on the search thread.
-            if (r.generation != latestGen->load()) {
-                dispatch_async(dispatch_get_main_queue(), ^{
-                    handler(@[], @"", static_cast<NSInteger>(gen), nil);
-                });
-                return;
-            }
-
+                       [handler](const XiangqiEngine::AnalysisResult& r) {
             NSMutableArray<PKCandidate *> *items = [NSMutableArray array];
             NSString *bm = toNSString(r.bestMove);
             for (const auto& line : r.lines) {
@@ -130,7 +117,8 @@ std::string toSTDString(NSString *s) {
 }
 
 - (void)cancel {
-    _latestGeneration.fetch_add(1);
+    // Only stop the running search. Generations are owned exclusively by
+    // analyzeFEN, so cancel() must never mutate _latestGeneration.
     if (_core) _core->cancel();
 }
 
